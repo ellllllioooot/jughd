@@ -92,5 +92,6 @@ export function publicUser(user: {
     username: user.username,
     tier: user.tier,
     createdAt: user.createdAt.toISOString(),
+    admin: config.adminUsernames.includes(user.username),
   };
 }

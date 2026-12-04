@@ -44,6 +44,8 @@ services:
     volumes:
       - ./web:/app
       - web-node-modules:/app/node_modules
+    environment:
+      API_PROXY_TARGET: http://api-dev:3000
     depends_on:
       - api-dev
     ports:

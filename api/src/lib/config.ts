@@ -7,6 +7,10 @@ export interface Config {
   freeMonthlySeconds: number;
   sessionSlidingSec: number;
   sessionAbsoluteSec: number;
+  /** usernames that may send diagnostics (ADMIN_USERNAMES, comma-separated) */
+  adminUsernames: string[];
+  /** where diagnostics JSONL goes; null = diagnostics off */
+  diagDir: string | null;
 }
 
 function fail(msg: string): never {
@@ -42,6 +46,8 @@ export function loadConfig(): Config {
     freeMonthlySeconds: intEnv("FREE_MONTHLY_SECONDS", 43200), // 12h default
     sessionSlidingSec: intEnv("SESSION_SLIDING_SEC", 7 * 24 * 3600),
     sessionAbsoluteSec: intEnv("SESSION_ABSOLUTE_SEC", 30 * 24 * 3600),
+    adminUsernames: (process.env.ADMIN_USERNAMES ?? "").split(",").map((u) => u.trim()).filter(Boolean),
+    diagDir: process.env.DIAG_DIR || null,
   };
 }
 

@@ -1,5 +1,30 @@
-// Main-thread client for pose-worker.ts (T020).
+// Main-thread client for pose-worker.ts (T020, spec 002 §1.1): one client per task.
 import type { Landmark } from "./geometry";
+import { faceFromTransform, type FaceSample } from "./face";
+
+export interface Detection {
+  /** pose worker: 33 landmarks of the most confident person, null = nobody */
+  landmarks?: Landmark[] | null;
+  /** face worker: null when no face was found */
+  face?: FaceSample | null;
+  /** worker inference time, ms */
+  ms: number;
+}
+
+/** What one worker loaded. */
+export interface WorkerInfo {
+  renderer: string;
+  delegate: "GPU" | "CPU";
+  loadMs: number;
+}
+
+/** What the engine loaded, for admin diagnostics. */
+export interface VisionInfo {
+  renderer: string;
+  poseDelegate: "GPU" | "CPU";
+  faceDelegate: "GPU" | "CPU" | null;
+  loadMs: number;
+}
 
 interface Pending {
   resolve: (v: unknown) => void;
@@ -11,7 +36,7 @@ export class PoseClient {
   private pending = new Map<number, Pending>();
   private nextId = 1;
 
-  async init(model: "lite" | "full" = "full"): Promise<void> {
+  async init(task: "pose" | "face", model: "lite" | "full" = "full"): Promise<WorkerInfo> {
     this.worker = new Worker(new URL("./pose-worker.ts", import.meta.url), {
       type: "module",
     });
@@ -27,25 +52,31 @@ export class PoseClient {
       for (const entry of this.pending.values()) entry.reject(err);
       this.pending.clear();
     };
-    await this.send("init", { model }, []);
+    return (await this.send("init", { task, model }, [])) as WorkerInfo;
   }
 
-  /** Runs one detection frame; returns the largest person's 33 landmarks or null. */
-  async detect(bitmap: ImageBitmap, ts: number): Promise<Landmark[] | null> {
+  /** Runs this worker's task on one frame; the bitmap is transferred and closed by the worker. */
+  async detect(bitmap: ImageBitmap, ts: number): Promise<Detection> {
     const res = (await this.send("detect", { bitmap, ts }, [bitmap])) as {
-      landmarks: Float32Array | null;
+      landmarks?: Float32Array | null;
+      face?: Float32Array | null;
+      ms: number;
     };
-    if (!res.landmarks) return null;
-    const out: Landmark[] = [];
+    const { ms } = res;
+    if (res.face !== undefined) {
+      return { face: res.face ? faceFromTransform(res.face.subarray(0, 16), res.face[16], res.face[17], res.face[18]) : null, ms };
+    }
+    if (!res.landmarks) return { landmarks: res.landmarks, ms };
+    const landmarks: Landmark[] = [];
     for (let i = 0; i < 33; i++) {
-      out.push({
+      landmarks.push({
         x: res.landmarks[i * 4 + 0],
         y: res.landmarks[i * 4 + 1],
         z: res.landmarks[i * 4 + 2],
         score: res.landmarks[i * 4 + 3],
       });
     }
-    return out;
+    return { landmarks, ms };
   }
 
   dispose() {

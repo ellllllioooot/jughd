@@ -1,3 +1,4 @@
+import { HealthPanel } from "./health";
 import { HistoryList } from "./history";
 import { InsightsPanel } from "./insights";
 import { QuotaPanel } from "./quota";
@@ -8,6 +9,7 @@ export default function DashboardPage() {
       <h1>داشبورد</h1>
       <QuotaPanel />
       <InsightsPanel />
+      <HealthPanel />
       <HistoryList />
     </main>
   );

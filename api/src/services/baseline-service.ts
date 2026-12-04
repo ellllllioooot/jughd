@@ -3,10 +3,16 @@ import { ApiError } from "../lib/errors";
 
 export async function createBaseline(
   userId: string,
-  input: { landmarks: unknown; torsoScale: number }
+  input: { landmarks: unknown; torsoScale: number; face?: { pitch: number; distanceCm: number } }
 ) {
   return prisma.baseline.create({
-    data: { userId, landmarks: input.landmarks as object, torsoScale: input.torsoScale },
+    data: {
+      userId,
+      landmarks: input.landmarks as object,
+      torsoScale: input.torsoScale,
+      facePitch: input.face?.pitch ?? null,
+      faceDistanceCm: input.face?.distanceCm ?? null,
+    },
   });
 }
 
@@ -24,12 +30,18 @@ export function publicBaseline(b: {
   id: string;
   landmarks: unknown;
   torsoScale: number;
+  facePitch: number | null;
+  faceDistanceCm: number | null;
   createdAt: Date;
 }) {
   return {
     id: b.id,
     landmarks: b.landmarks,
     torsoScale: b.torsoScale,
+    face:
+      b.facePitch !== null && b.faceDistanceCm !== null
+        ? { pitch: b.facePitch, distanceCm: b.faceDistanceCm }
+        : null,
     createdAt: b.createdAt.toISOString(),
   };
 }

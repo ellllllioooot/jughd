@@ -2,29 +2,43 @@ interface Props {
   personPresent: boolean;
   hasBaseline: boolean;
   busy: boolean;
+  calibrating: boolean;
   error: string | null;
   onCalibrate: () => void;
+  onStart: () => void;
 }
 
-/** Calibration flow (T023): correct-sitting prompt, person-detected gate. */
-export function CalibrationPanel({ personPresent, hasBaseline, busy, error, onCalibrate }: Props) {
+/** Calibration (T023): sit well and save the reference posture, then start a session or
+ *  recalibrate. A stored baseline skips straight to the start/recalibrate choice. */
+export function CalibrationPanel({ personPresent, hasBaseline, busy, calibrating, error, onCalibrate, onStart }: Props) {
   return (
     <section className="stack card">
-      <h2>{hasBaseline ? "بازمحاسبه وضعیت اولیه" : "محاسبه وضعیت اولیه"}</h2>
+      <h2>{hasBaseline ? "وضعیت اولیه آماده است" : "تنظیم وضعیت اولیه"}</h2>
       <p>
-        لطفاً صاف و در وضعیت راحت بنشینید، شانه‌ها را رها نگه دارید و مستقیم به دوربین نگاه کنید.
+        {hasBaseline
+          ? "جلسه را شروع کنید. اگر جای دوربین، صندلی یا میز عوض شده، اول دوباره تنظیم کنید."
+          : "صاف و راحت بنشینید، شانه‌ها را رها کنید و مستقیم به دوربین نگاه کنید."}
       </p>
       {!personPresent ? (
-        <p className="field-error">
-          شخصی در تصویر دیده نشد. لطفاً جلوی دوربین بنشینید تا محاسبه فعال شود.
-        </p>
+        <p className="field-error">شخصی در تصویر دیده نشد. برای تنظیم، جلوی دوربین بنشینید.</p>
       ) : (
-        <p style={{ color: "var(--color-ok)" }}>شخص شناسایی شد — آماده محاسبه.</p>
+        !hasBaseline && <p style={{ color: "var(--color-ok)" }}>شخص شناسایی شد — آماده تنظیم.</p>
       )}
       {error && <p className="field-error">{error}</p>}
-      <button className="btn btn-primary" disabled={!personPresent || busy} onClick={onCalibrate}>
-        {busy ? "در حال محاسبه…" : hasBaseline ? "محاسبه دوباره" : "محاسبه و شروع مانیتورینگ"}
-      </button>
+      {hasBaseline ? (
+        <div className="row">
+          <button className="btn btn-primary" disabled={busy} onClick={onStart}>
+            {busy && !calibrating ? "در حال شروع…" : "شروع جلسه"}
+          </button>
+          <button className="btn" disabled={!personPresent || busy} onClick={onCalibrate}>
+            {calibrating ? "ثابت بمانید…" : "تنظیم مجدد"}
+          </button>
+        </div>
+      ) : (
+        <button className="btn btn-primary" disabled={!personPresent || busy} onClick={onCalibrate}>
+          {calibrating ? "ثابت بمانید…" : "تنظیم وضعیت اولیه"}
+        </button>
+      )}
     </section>
   );
 }

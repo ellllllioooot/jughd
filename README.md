@@ -18,7 +18,7 @@ cited wellness content.
 
 ```sh
 docker compose --profile dev up          # db + api (watch) + web (Vite dev)
-docker compose exec api npx prisma migrate dev   # first run only
+docker compose exec api-dev npx prisma migrate deploy   # first run only
 ```
 
 Or without Docker: Node 22 + PostgreSQL 16, then `npm install` in `api/` and

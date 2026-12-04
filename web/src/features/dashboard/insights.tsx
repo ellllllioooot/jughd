@@ -22,18 +22,32 @@ function xAt(i: number, n: number): number {
   return PLOT.right - (i / (n - 1)) * (PLOT.right - PLOT.left);
 }
 
-function yAt(score: number): number {
-  return PLOT.top + (1 - score / 100) * (PLOT.bottom - PLOT.top);
+function yAt(value: number, max: number): number {
+  return PLOT.top + (1 - value / max) * (PLOT.bottom - PLOT.top);
 }
 
-function faDate(date: string): string {
+export function faDate(date: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("fa-IR", {
     month: "short",
     day: "numeric",
+    timeZone: "UTC", // the date string is already local; don't shift it by the browser offset
   });
 }
 
-function TrendChart({ data }: { data: { date: string; postureScore: number }[] }) {
+export function TrendChart({
+  data,
+  label,
+  column,
+  max = 100,
+  unit = "",
+}: {
+  data: { date: string; value: number }[];
+  label: string;
+  column: string;
+  /** top of the y axis; a multiple of 4 keeps the gridline labels whole */
+  max?: number;
+  unit?: string;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   const n = data.length;
 
@@ -54,25 +68,26 @@ function TrendChart({ data }: { data: { date: string; postureScore: number }[] }
       }}
       onMouseLeave={() => setHover(null)}
     >
+      {/* ltr: text-anchor follows the page's rtl direction otherwise, flipping start/end */}
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        style={{ width: "100%", height: "auto", display: "block" }}
+        style={{ width: "100%", height: "auto", display: "block", direction: "ltr" }}
         role="img"
-        aria-label="روند امتیاز وضعیت در ۹۰ روز گذشته"
+        aria-label={label}
       >
-        {[0, 25, 50, 75, 100].map((v) => (
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => f * max).map((v) => (
           <g key={v}>
             <line
               x1={PLOT.left}
               x2={PLOT.right}
-              y1={yAt(v)}
-              y2={yAt(v)}
+              y1={yAt(v, max)}
+              y2={yAt(v, max)}
               stroke="var(--color-border)"
               strokeWidth={1}
             />
             <text
               x={PLOT.right + 8}
-              y={yAt(v)}
+              y={yAt(v, max)}
               fill="var(--color-ink-muted)"
               fontSize={11}
               dominantBaseline="middle"
@@ -89,14 +104,14 @@ function TrendChart({ data }: { data: { date: string; postureScore: number }[] }
             y={H - 10}
             fill="var(--color-ink-muted)"
             fontSize={11}
-            textAnchor="middle"
+            textAnchor={n > 1 && i === n - 1 ? "start" : "middle"} // the leftmost date would hang off the edge
           >
             {faDate(data[i].date)}
           </text>
         ))}
 
         <polyline
-          points={data.map((d, i) => `${xAt(i, n)},${yAt(d.postureScore)}`).join(" ")}
+          points={data.map((d, i) => `${xAt(i, n)},${yAt(d.value, max)}`).join(" ")}
           fill="none"
           stroke="var(--color-chart-1)"
           strokeWidth={2}
@@ -108,12 +123,12 @@ function TrendChart({ data }: { data: { date: string; postureScore: number }[] }
           <text
             key={`l${i}`}
             x={xAt(i, n)}
-            y={yAt(data[i].postureScore) - 10}
+            y={yAt(data[i].value, max) - 10}
             fill="var(--color-ink)"
             fontSize={11}
             textAnchor={xAt(i, n) > W / 2 ? "end" : "start"}
           >
-            {fa(Math.round(data[i].postureScore))}
+            {fa(Math.round(data[i].value))}
           </text>
         ))}
 
@@ -130,7 +145,7 @@ function TrendChart({ data }: { data: { date: string; postureScore: number }[] }
             />
             <circle
               cx={xAt(hover, n)}
-              cy={yAt(data[hover].postureScore)}
+              cy={yAt(data[hover].value, max)}
               r={5}
               fill="var(--color-chart-1)"
               stroke="var(--color-surface)"
@@ -156,7 +171,8 @@ function TrendChart({ data }: { data: { date: string; postureScore: number }[] }
             pointerEvents: "none",
           }}
         >
-          {faDate(data[hover].date)} — {fa(Math.round(data[hover].postureScore))}
+          {faDate(data[hover].date)} — {fa(Math.round(data[hover].value))}
+          {unit}
         </div>
       )}
 
@@ -168,14 +184,17 @@ function TrendChart({ data }: { data: { date: string; postureScore: number }[] }
           <thead>
             <tr>
               <th style={{ textAlign: "start" }}>تاریخ</th>
-              <th style={{ textAlign: "start" }}>امتیاز وضعیت</th>
+              <th style={{ textAlign: "start" }}>{column}</th>
             </tr>
           </thead>
           <tbody>
             {[...data].reverse().map((d) => (
               <tr key={d.date}>
                 <td>{faDate(d.date)}</td>
-                <td>{fa(Math.round(d.postureScore))}</td>
+                <td>
+                  {fa(Math.round(d.value))}
+                  {unit}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -209,7 +228,7 @@ function AccuracyTile({
   );
 }
 
-function ContentList({ records }: { records: ContentRecord[] }) {
+export function ContentList({ records }: { records: ContentRecord[] }) {
   return (
     <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
       {records.map((r) => (
@@ -272,7 +291,11 @@ export function InsightsPanel() {
         {summary.postureScoreTrend.length === 0 ? (
           <p>هنوز جلسه‌ای ثبت نشده است؛ پس از اولین جلسه، روند اینجا نمایش داده می‌شود.</p>
         ) : (
-          <TrendChart data={summary.postureScoreTrend} />
+          <TrendChart
+            data={summary.postureScoreTrend.map((d) => ({ date: d.date, value: d.postureScore }))}
+            label="روند امتیاز وضعیت در ۹۰ روز گذشته"
+            column="امتیاز وضعیت"
+          />
         )}
       </section>
 

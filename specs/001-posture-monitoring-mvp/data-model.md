@@ -28,7 +28,7 @@ sessions), AuthSession (1..n), PushSubscription (1..n).
 | id | uuid | PK |
 | userId | uuid | FK → User, indexed |
 | landmarks | jsonb | 33×{x,y,z,score} — numbers only; score ∈ [0,1] |
-| torsoScale | float | shoulder–hip distance at calibration (normalization anchor) |
+| torsoScale | float | shoulder width at calibration (normalization anchor; hips are usually out of a laptop webcam frame) |
 | createdAt | timestamptz | calibration time; **current baseline = latest per user** |
 
 Recalibration inserts a new row (versioned history, no updates/deletes).

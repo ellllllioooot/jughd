@@ -5,7 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "/api": "http://localhost:3000",
+      // in the dev compose stack the API is another container, not localhost
+      "/api": process.env.API_PROXY_TARGET ?? "http://localhost:3000",
     },
   },
   build: {

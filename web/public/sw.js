@@ -2,15 +2,30 @@
    Posture alerts are client-side — the page messages this worker and the
    notification shows regardless of tab focus. */
 
+// an updated worker takes over at once instead of waiting for every tab to close
+self.addEventListener("install", () => self.skipWaiting());
+
 self.addEventListener("message", (event) => {
   const data = event.data;
   if (data && data.type === "show-notification") {
+    // posture alerts carry YES/NO buttons so the user can answer without leaving their app;
+    // one shared tag means a newer alert replaces an unanswered older one
+    const ask = typeof data.verdictFor === "string";
     event.waitUntil(
       self.registration.showNotification(data.title, {
         body: data.body,
         tag: data.tag,
         dir: "rtl",
         lang: "fa",
+        data: ask ? { clientKey: data.verdictFor } : undefined,
+        actions: ask
+          ? [
+              { action: "REAL", title: "بله" },
+              { action: "FALSE", title: "نه" },
+            ]
+          : undefined,
+        requireInteraction: ask,
+        renotify: ask,
       })
     );
   }
@@ -18,6 +33,16 @@ self.addEventListener("message", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const clientKey = event.notification.data && event.notification.data.clientKey;
+  if (clientKey && (event.action === "REAL" || event.action === "FALSE")) {
+    // answered from the notification: the monitoring tab records it, the user stays where they are
+    event.waitUntil(
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+        for (const client of list) client.postMessage({ type: "verdict", clientKey, verdict: event.action });
+      })
+    );
+    return;
+  }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {

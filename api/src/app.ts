@@ -9,6 +9,7 @@ import { dashboardRouter } from "./routes/dashboard";
 import { quotaRouter } from "./routes/quota";
 import { pushRouter } from "./routes/push";
 import { statsRouter } from "./routes/stats";
+import { diagRouter } from "./routes/diag";
 import { startSessionSweep } from "./services/session-service";
 
 export function createApp() {
@@ -28,6 +29,7 @@ export function createApp() {
   v1.use("/quota", quotaRouter);
   v1.use("/push", pushRouter);
   v1.use("/stats", statsRouter);
+  v1.use("/diag", diagRouter);
   app.use("/api/v1", v1);
 
   app.use(notFoundHandler);

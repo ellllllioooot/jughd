@@ -1,44 +1,47 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildBaseline,
   computeSignals,
-  computeTorsoScale,
   extractFeatures,
   isPersonDetected,
+  medianSignals,
+  MIN_CALIBRATION_FRAMES,
   type Landmark,
 } from "../src/engine/geometry";
 import { AlertManager, type AlertEvent } from "../src/engine/alert-manager";
 import type { PostureSignals } from "../src/engine/geometry";
-import { THRESHOLDS } from "../src/engine/thresholds";
+import { NECK_FLEXION_DEG, THRESHOLDS } from "../src/engine/thresholds";
+import type { FaceSample } from "../src/engine/face";
 
-/** Synthetic upright seated pose: ears above shoulders above hips, centered. */
+/** Synthetic upright pose as a laptop webcam sees it: head + shoulders, hips out of frame. */
 function upright(): Landmark[] {
   const lms: Landmark[] = Array.from({ length: 33 }, () => ({
     x: 0.5,
     y: 0.5,
     z: 0,
-    score: 0.9,
+    score: 0.1, // out of frame
   }));
-  lms[0] = { x: 0.5, y: 0.15, z: 0, score: 0.9 }; // nose
-  lms[7] = { x: 0.56, y: 0.2, z: 0, score: 0.9 }; // left ear
-  lms[8] = { x: 0.44, y: 0.2, z: 0, score: 0.9 }; // right ear
-  lms[11] = { x: 0.62, y: 0.45, z: 0, score: 0.9 }; // left shoulder
-  lms[12] = { x: 0.38, y: 0.45, z: 0, score: 0.9 }; // right shoulder
-  lms[23] = { x: 0.6, y: 0.75, z: 0, score: 0.9 }; // left hip
-  lms[24] = { x: 0.4, y: 0.75, z: 0, score: 0.9 }; // right hip
+  lms[0] = { x: 0.5, y: 0.3, z: 0, score: 0.9 }; // nose
+  lms[7] = { x: 0.56, y: 0.3, z: 0, score: 0.9 }; // left ear
+  lms[8] = { x: 0.44, y: 0.3, z: 0, score: 0.9 }; // right ear
+  lms[11] = { x: 0.65, y: 0.6, z: 0, score: 0.9 }; // left shoulder
+  lms[12] = { x: 0.35, y: 0.6, z: 0, score: 0.9 }; // right shoulder
   return lms;
 }
 
-function withMod(lms: Landmark[], idx: number, dx: number, dy: number): Landmark[] {
-  return lms.map((l, i) => (i === idx ? { ...l, x: l.x + dx, y: l.y + dy } : l));
+function move(lms: Landmark[], idx: number[], dx: number, dy: number): Landmark[] {
+  return lms.map((l, i) => (idx.includes(i) ? { ...l, x: l.x + dx, y: l.y + dy } : l));
 }
 
+/** Scale the whole pose about the frame centre (= moving toward/away from the camera). */
+function scaled(lms: Landmark[], k: number): Landmark[] {
+  return lms.map((l) => ({ ...l, x: 0.5 + (l.x - 0.5) * k, y: 0.5 + (l.y - 0.5) * k }));
+}
+
+const EARS = [7, 8];
 const baseline = { landmarks: upright(), torsoScale: 0.3 };
 
-describe("geometry features (constitution IV phase 1)", () => {
-  it("computes torso scale as shoulder–hip distance", () => {
-    expect(computeTorsoScale(upright())).toBeCloseTo(0.3, 5);
-  });
-
+describe("frontal geometry (constitution IV phase 1)", () => {
   it("baseline against itself yields zero deviation", () => {
     const s = computeSignals(upright(), baseline);
     expect(s.NECK).toBeCloseTo(0, 5);
@@ -46,51 +49,162 @@ describe("geometry features (constitution IV phase 1)", () => {
     expect(s.SLOUCH).toBeCloseTo(0, 5);
   });
 
-  it("classifies forward-head posture as NECK deviation", () => {
-    // both ears drop toward the shoulders = forward head
-    let lms = withMod(upright(), 7, 0, 0.06);
-    lms = withMod(lms, 8, 0, 0.06);
-    const s = computeSignals(lms, baseline);
-    expect(s.NECK).toBeGreaterThan(THRESHOLDS.NECK.thetaHigh);
-    expect(s.NECK).toBeGreaterThan(s.SLOUCH);
+  it("detects a person without hips in frame (laptop framing)", () => {
+    expect(isPersonDetected(upright())).toBe(true);
+    const noEar = upright().map((l, i) => (i === 7 ? { ...l, score: 0.2 } : l));
+    expect(isPersonDetected(noEar)).toBe(false);
+    expect(isPersonDetected([])).toBe(false);
   });
 
-  it("classifies trunk lean as SLOUCH deviation", () => {
-    // shoulders shift sideways while hips stay → trunk no longer vertical
-    let lms = withMod(upright(), 11, -0.12, 0);
-    lms = withMod(lms, 12, -0.12, 0);
-    const s = computeSignals(lms, baseline);
+  it("forward head: ears sink toward the shoulders → NECK only", () => {
+    const s = computeSignals(move(upright(), [0, ...EARS], 0, 0.04), baseline);
+    expect(s.NECK).toBeGreaterThan(THRESHOLDS.NECK.thetaHigh);
+    expect(s.SLOUCH).toBeLessThan(THRESHOLDS.SLOUCH.thetaLow);
+  });
+
+  it("head pitched down (looking at a phone) → NECK", () => {
+    const s = computeSignals(move(upright(), [0], 0, 0.04), baseline);
+    expect(s.NECK).toBeGreaterThan(THRESHOLDS.NECK.thetaHigh);
+  });
+
+  it("sitting taller than at calibration never alerts (one-sided signals)", () => {
+    const s = computeSignals(move(upright(), [0, ...EARS], 0, -0.04), baseline);
+    expect(s.NECK).toBe(0);
+    expect(s.SLOUCH).toBe(0);
+  });
+
+  it("leaning toward the screen → SLOUCH, not NECK", () => {
+    const s = computeSignals(scaled(upright(), 1.2), baseline);
+    expect(s.SLOUCH).toBeGreaterThan(THRESHOLDS.SLOUCH.thetaHigh);
+    expect(s.NECK).toBeCloseTo(0, 5);
+  });
+
+  it("sinking down in the chair → SLOUCH", () => {
+    const s = computeSignals(move(upright(), [0, ...EARS, 11, 12], 0, 0.05), baseline);
     expect(s.SLOUCH).toBeGreaterThan(THRESHOLDS.SLOUCH.thetaHigh);
   });
 
-  it("classifies shoulder tilt as SHOULDER deviation", () => {
-    const lms = withMod(upright(), 11, 0, 0.08); // one shoulder drops
+  it("one shoulder drops → SHOULDER", () => {
+    const s = computeSignals(move(upright(), [11], 0, 0.04), baseline);
+    expect(s.SHOULDER).toBeGreaterThan(THRESHOLDS.SHOULDER.thetaHigh);
+  });
+
+  it("shoulders round forward (narrower vs the head) → SHOULDER", () => {
+    let lms = move(upright(), [11], -0.02, 0);
+    lms = move(lms, [12], 0.02, 0);
     const s = computeSignals(lms, baseline);
     expect(s.SHOULDER).toBeGreaterThan(THRESHOLDS.SHOULDER.thetaHigh);
   });
 
-  it("is scale-invariant: scaling the whole pose keeps deviations equal", () => {
-    const base = { landmarks: upright(), torsoScale: 0.3 };
-    const scaled = upright().map((l) => ({ ...l, x: 0.5 + (l.x - 0.5) * 2, y: 0.5 + (l.y - 0.5) * 2 }));
-    const scaledMod = withMod(scaled, 7, 0, 0.12); // 2× the 0.06 offset
-    const a = computeSignals(withMod(upright(), 7, 0, 0.06), base);
-    const b = computeSignals(scaledMod, { landmarks: scaled, torsoScale: 0.6 });
-    expect(b.NECK).toBeCloseTo(a.NECK, 3);
+  it("neck signal is distance-invariant", () => {
+    const near = scaled(upright(), 1.5);
+    const a = computeSignals(move(upright(), EARS, 0, 0.04), baseline);
+    const b = computeSignals(move(near, EARS, 0, 0.06), { landmarks: near, torsoScale: 0.45 });
+    expect(b.NECK).toBeCloseTo(a.NECK, 5);
   });
 
-  it("requires high-confidence ears/shoulders/hips for person detection", () => {
-    expect(isPersonDetected(upright())).toBe(true);
-    const low = upright().map((l, i) => (i === 7 ? { ...l, score: 0.2 } : l));
-    expect(isPersonDetected(low)).toBe(false);
-    expect(isPersonDetected([])).toBe(false);
+  it("corrects for the camera aspect ratio", () => {
+    // the same 0.04 drop is a smaller tilt in a 16:9 frame (wider pixels per x unit)
+    const lms = move(upright(), [11], 0, 0.04);
+    const square = computeSignals(lms, baseline, 1).SHOULDER;
+    const wide = computeSignals(lms, baseline, 16 / 9).SHOULDER;
+    expect(wide).toBeLessThan(square);
   });
 
   it("extractFeatures stays finite on degenerate input", () => {
     const flat = upright().map((l) => ({ ...l, x: 0.5, y: 0.5 }));
     const f = extractFeatures(flat);
-    expect(Number.isFinite(f.earShoulderOffset)).toBe(true);
-    expect(Number.isFinite(f.trunkLean)).toBe(true);
-    expect(computeTorsoScale(flat)).toBe(0);
+    for (const v of Object.values(f)) expect(Number.isFinite(v)).toBe(true);
+  });
+});
+
+const face = (pitch: number, distanceCm: number): FaceSample => ({ pitch, yaw: 0, distanceCm, blink: 0, jaw: 0, gaze: 0 });
+const withFace = { ...baseline, face: { pitch: 5, distanceCm: 60 } };
+
+describe("face + shoulder fusion (spec 002 §1.4)", () => {
+  it("head forward of the shoulders → NECK, without counting it as SHOULDER", () => {
+    const s = computeSignals(upright(), withFace, 1, face(5, 52));
+    expect(s.NECK).toBeGreaterThan(THRESHOLDS.NECK.thetaHigh);
+    expect(s.SHOULDER).toBeCloseTo(0, 5);
+    expect(s.SLOUCH).toBe(0);
+    // same without a face: ears 15% wider apart, shoulders unchanged
+    const ears = move(move(upright(), [7], 0.009, 0), [8], -0.009, 0);
+    const p = computeSignals(ears, baseline);
+    expect(p.NECK).toBeGreaterThan(THRESHOLDS.NECK.thetaHigh);
+    expect(p.SHOULDER).toBeCloseTo(0, 5);
+  });
+
+  it("whole body leaning in (head and shoulders closer together) → SLOUCH, not NECK", () => {
+    const s = computeSignals(scaled(upright(), 1.2), withFace, 1, face(5, 50));
+    expect(s.SLOUCH).toBeGreaterThan(THRESHOLDS.SLOUCH.thetaHigh);
+    expect(s.NECK).toBeCloseTo(0, 5);
+  });
+
+  it(`${NECK_FLEXION_DEG}° of extra head flexion reaches the NECK threshold`, () => {
+    const neck = (pitch: number) => computeSignals(upright(), withFace, 1, face(pitch, 60)).NECK;
+    expect(neck(5 + NECK_FLEXION_DEG)).toBeCloseTo(THRESHOLDS.NECK.thetaHigh, 5);
+    expect(neck(5 + 8)).toBeLessThan(THRESHOLDS.NECK.thetaLow);
+    expect(neck(5 - 20)).toBe(0); // looking up never alerts
+  });
+
+  it("rounded shoulders with the head in place → SHOULDER only", () => {
+    const lms = move(move(upright(), [11], -0.02, 0), [12], 0.02, 0);
+    const s = computeSignals(lms, withFace, 1, face(5, 60));
+    expect(s.SHOULDER).toBeGreaterThan(THRESHOLDS.SHOULDER.thetaHigh);
+    expect(s.NECK).toBeCloseTo(0, 5);
+  });
+
+  it("without a live face or a face baseline, falls back to pose-only geometry", () => {
+    const lms = move(upright(), [0], 0, 0.04);
+    const poseOnly = computeSignals(lms, baseline);
+    expect(computeSignals(lms, withFace, 1, null)).toEqual(poseOnly);
+    expect(computeSignals(lms, baseline, 1, face(40, 30))).toEqual(poseOnly);
+  });
+
+  it("calibration keeps the median face pitch and distance", () => {
+    const frames = Array.from({ length: 20 }, upright);
+    const faces = frames.map((_, i) => (i === 3 ? null : face(4 + (i % 3), 60 + (i % 2))));
+    const b = buildBaseline(frames, 1, faces);
+    expect(b?.face?.pitch).toBeCloseTo(5, 5);
+    expect(b?.face?.distanceCm).toBeCloseTo(60, 5);
+    expect(buildBaseline(frames)?.face).toBeUndefined();
+  });
+
+  it("rejects calibration when the head pitched during the window", () => {
+    const frames = Array.from({ length: 20 }, upright);
+    const faces = frames.map((_, i) => face(i < 10 ? 0 : 25, 60));
+    expect(buildBaseline(frames, 1, faces)).toBeNull();
+  });
+});
+
+describe("smoothing and calibration", () => {
+  it("median smoothing ignores a single-frame spike", () => {
+    const calm = { NECK: 0.01, SHOULDER: 0, SLOUCH: 0 };
+    const frames = [calm, calm, calm, { NECK: 0.9, SHOULDER: 0.9, SLOUCH: 0.9 }, calm];
+    expect(medianSignals(frames)).toEqual(calm);
+  });
+
+  it("baseline is the median pose of a jittery-but-still window", () => {
+    const frames = Array.from({ length: 30 }, (_, i) =>
+      move(upright(), [0, ...EARS, 11, 12], 0, ((i % 3) - 1) * 0.002)
+    );
+    frames[5] = move(upright(), EARS, 0, 0.2); // one glitch frame
+    const b = buildBaseline(frames);
+    expect(b).not.toBeNull();
+    expect(b!.landmarks[7].y).toBeCloseTo(0.3, 2);
+    expect(b!.torsoScale).toBeCloseTo(0.3, 5);
+  });
+
+  it("rejects calibration when the person moved", () => {
+    const frames = Array.from({ length: 30 }, (_, i) =>
+      i < 15 ? upright() : move(upright(), [0, ...EARS], 0, 0.06)
+    );
+    expect(buildBaseline(frames)).toBeNull();
+  });
+
+  it("rejects calibration with too few frames", () => {
+    const frames = Array.from({ length: MIN_CALIBRATION_FRAMES - 1 }, upright);
+    expect(buildBaseline(frames)).toBeNull();
   });
 });
 

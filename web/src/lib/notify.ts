@@ -31,8 +31,15 @@ export function browserSupported(): boolean {
   return (
     !!navigator.mediaDevices?.getUserMedia &&
     "Notification" in window &&
-    "ServiceWorker" in navigator
+    "serviceWorker" in navigator
   );
+}
+
+/** Asks once; call it inside a click handler (Firefox and Safari ignore it otherwise). */
+export function askNotificationPermission(): Promise<NotificationPermission> {
+  return Notification.permission === "default"
+    ? Notification.requestPermission()
+    : Promise.resolve(Notification.permission);
 }
 
 export async function notifyUser(input: {
@@ -40,6 +47,8 @@ export async function notifyUser(input: {
   body: string;
   tag: string;
   withSound?: boolean;
+  /** alert clientKey: the notification gets YES/NO buttons whose answer comes back as a SW message */
+  verdictFor?: string;
 }) {
   const hasSW = await ensureServiceWorker();
   if (hasSW && swRegistration?.active && Notification.permission === "granted") {
@@ -48,6 +57,7 @@ export async function notifyUser(input: {
       title: input.title,
       body: input.body,
       tag: input.tag,
+      verdictFor: input.verdictFor,
     });
   } else if (Notification.permission === "granted") {
     // fallback: in-app notification (spec edge case: SW unavailable)

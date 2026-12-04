@@ -8,6 +8,7 @@ export type ErrorCode =
   | "USERNAME_TAKEN"
   | "INVALID_CREDENTIALS"
   | "UNAUTHORIZED"
+  | "FORBIDDEN"
   | "NOT_FOUND"
   | "NO_BASELINE"
   | "QUOTA_EXHAUSTED"

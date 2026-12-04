@@ -55,10 +55,50 @@ function threshold(
 
 /** Per-category thresholds, relative to each user's calibrated baseline. */
 export const THRESHOLDS: Record<Category, CategoryThreshold> = {
-  // forward-head angle / ear–shoulder vertical offset (craniovertebral proxy)
+  // neck shortening, head pitch, head moving forward of the shoulders
   NECK: threshold("NECK", 0.1, HANSRAJ_2014),
-  // shoulder-line tilt / ear–shoulder shortening (rounding proxy)
+  // shoulder-line tilt / shoulders narrowing while the head stays put (rounding)
   SHOULDER: threshold("SHOULDER", 0.1, NIOSH_97_141),
-  // shoulder-to-hip trunk lean
+  // leaning toward the screen / sinking down in the chair
   SLOUCH: threshold("SLOUCH", 0.12, NIOSH_97_141),
+};
+
+/**
+ * Extra head flexion (degrees, vs calibration) that equals the NECK threshold:
+ * cervical load rises steeply from 15° of flexion (HANSRAJ_2014).
+ */
+export const NECK_FLEXION_DEG = 15;
+
+export const JASCHINSKI_1991: Citation = {
+  source: "jaschinski-kruza-1991",
+  reference:
+    'Jaschinski-Kruza W, "Eyestrain in VDU users: viewing distance and the resting position of ocular muscles," Hum Factors. 1991;33(1):69–83',
+  url: "https://pubmed.ncbi.nlm.nih.gov/2037310/",
+};
+
+export const PATEL_1991: Citation = {
+  source: "patel-1991",
+  reference:
+    'Patel S, Henderson R, Bradley L, Galloway B, Hunter L, "Effect of visual display unit use on blink rate and tear stability," Optom Vis Sci. 1991;68(11):888–892',
+  url: "https://pubmed.ncbi.nlm.nih.gov/1766652/",
+};
+
+export const CHU_2014: Citation = {
+  source: "chu-2014",
+  reference:
+    'Chu CA, Rosenfield M, Portello JK, "Blink patterns: reading from a computer screen versus hard copy," Optom Vis Sci. 2014;91(3):297–302',
+  url: "https://pubmed.ncbi.nlm.nih.gov/24413278/",
+};
+
+/** Eye metrics (spec 002). Distance is an estimate (see face.ts), so the nudge is experimental. */
+export const EYE = {
+  /** eyestrain is greater at 50 cm than at 100 cm; preferred distances 51–99 cm */
+  tooCloseCm: 50,
+  tooCloseSustainMs: 30_000,
+  tooCloseCooldownMs: 10 * 60_000,
+  tooCloseCitation: JASCHINSKI_1991,
+  /** blink rate falls roughly fivefold during screen work */
+  blinkRateCitation: PATEL_1991,
+  /** incomplete blinks are more frequent on screens than on paper */
+  incompleteBlinkCitation: CHU_2014,
 };

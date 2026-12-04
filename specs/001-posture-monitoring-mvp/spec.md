@@ -211,7 +211,7 @@ render from real aggregates and the registration call-to-action works.
   paused time counts toward neither posture score nor quota.
 - Calibration attempted without a person detected: blocked with a prompt to
   reposition.
-- Multiple people in frame: the primary (largest) detected person is monitored.
+- Multiple people in frame: the primary detected person (the pose model's most confident detection, in practice the person nearest the camera) is monitored; tracking one person keeps the detector off most frames.
 - Browser notification permission denied: in-app alerts and sound remain the
   fallback.
 - Alert storm (rapid posture oscillation): after an alert in a category, that
@@ -350,7 +350,7 @@ render from real aggregates and the registration call-to-action works.
 - Eye-break reminders follow established screen-time guidelines (e.g., the
   20-20-20 rule) with citations, triggered after a guideline-defined period of
   continuous session time.
-- When multiple people are in frame, the largest detected person is monitored.
+- When multiple people are in frame, the most confident detected person is monitored.
 - UI is Persian-only for this feature.
 - Scope boundaries: password recovery, email verification, admin tooling,
   mobile apps, real payment processing, trained models (ML phase v2) and

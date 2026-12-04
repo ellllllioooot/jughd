@@ -1,4 +1,6 @@
 // Typed API client mirroring contracts/api.md.
+import type { FaceBaseline } from "../engine/face";
+import type { MinuteRecord } from "../engine/minutes";
 
 export type Tier = "FREE" | "PRO";
 export type SessionStatus = "ACTIVE" | "COMPLETED" | "QUOTA_EXHAUSTED";
@@ -18,6 +20,8 @@ export interface User {
   username: string;
   tier: Tier;
   createdAt: string;
+  /** listed in the server's ADMIN_USERNAMES: sends diagnostics */
+  admin: boolean;
 }
 
 export interface Quota {
@@ -32,6 +36,8 @@ export interface Baseline {
   id: string;
   landmarks: Landmark[];
   torsoScale: number;
+  /** face part of the calibration (spec 002 §2.4); null when no face was tracked */
+  face: FaceBaseline | null;
   createdAt: string;
 }
 
@@ -60,6 +66,25 @@ export interface DashboardSummary {
   postureScoreTrend: { date: string; postureScore: number }[];
   alertAccuracy: { real: number; confirmed: number; rate: number | null };
   recentSessions: Session[];
+}
+
+/** Per-minute health totals (spec 002 §2.5). */
+export interface HealthTotals {
+  monitoredSec: number;
+  goodShare: number | null;
+  blinkRate: number | null;
+  distanceCm: number | null;
+  eyeBreaks: number;
+}
+
+export interface HealthSummary {
+  /** rolling: the last 7 days vs the 7 before */
+  week: { current: HealthTotals; previous: HealthTotals };
+  firstSlouch: { medianMin: number | null; sessions: number; withSlouch: number };
+  byHour: (HealthTotals & { hour: number })[];
+  /** 0 = Sunday */
+  byWeekday: (HealthTotals & { weekday: number })[];
+  days: (HealthTotals & { date: string })[];
 }
 
 export interface GlobalStats {
@@ -123,7 +148,7 @@ export const api = {
   logout: () => request<void>("/auth/logout", { method: "POST" }),
   me: () => request<{ user: User; quota: Quota }>("/auth/me"),
   quota: () => request<Quota>("/quota"),
-  createBaseline: (body: { landmarks: Landmark[]; torsoScale: number }) =>
+  createBaseline: (body: { landmarks: Landmark[]; torsoScale: number; face?: FaceBaseline }) =>
     request<{ baseline: Baseline }>("/baselines", { method: "POST", body: JSON.stringify(body) }),
   getCurrentBaseline: () => request<{ baseline: Baseline }>("/baselines/current"),
   createSession: (body: { baselineId: string }) =>
@@ -148,6 +173,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ alerts }),
     }),
+  addMinutes: (sessionId: string, minutes: MinuteRecord[]) =>
+    request<{ stored: number }>(`/sessions/${sessionId}/minutes`, {
+      method: "POST",
+      body: JSON.stringify({ minutes }),
+    }),
   setVerdict: (id: string, verdict: "REAL" | "FALSE") =>
     request<{ alert: Alert }>(`/alerts/${id}/verdict`, {
       method: "PATCH",
@@ -160,6 +190,10 @@ export const api = {
   getSession: (id: string) =>
     request<{ session: Session; alerts: Alert[] }>(`/sessions/${id}`),
   dashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
+  healthSummary: () =>
+    request<HealthSummary>(
+      `/dashboard/health?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`
+    ),
   pushSubscribe: (body: { endpoint: string; p256dh: string; auth: string }) =>
     request<void>("/push/subscribe", { method: "POST", body: JSON.stringify(body) }),
   pushUnsubscribe: (endpoint: string) =>

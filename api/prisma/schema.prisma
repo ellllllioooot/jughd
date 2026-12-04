@@ -45,6 +45,7 @@ model User {
   alerts       PostureAlert[]
   authSessions AuthSession[]
   pushSubs     PushSubscription[]
+  minutes      SessionMinute[]
 }
 
 model Baseline {
@@ -53,6 +54,9 @@ model Baseline {
   user       User     @relation(fields: [userId], references: [id])
   landmarks  Json // 33×{x,y,z,score} — numbers only; score ∈ [0,1]
   torsoScale Float
+  // face part of the calibration (spec 002 §2.4); null when no face was tracked
+  facePitch      Float? // degrees, positive = chin down
+  faceDistanceCm Float?
   createdAt  DateTime @default(now()) @db.Timestamptz(3) // current baseline = latest per user
 
   sessions MonitoringSession[]
@@ -73,6 +77,7 @@ model MonitoringSession {
   baselineId   String        @db.Uuid
   baseline     Baseline      @relation(fields: [baselineId], references: [id])
   alerts       PostureAlert[]
+  minutes      SessionMinute[]
 
   @@index([userId, startedAt])
 }
@@ -92,6 +97,33 @@ model PostureAlert {
 
   @@index([sessionId])
   @@index([userId])
+}
+
+// One row per monitored minute (spec 002 §2.1) — numbers only.
+model SessionMinute {
+  id               String            @id @default(uuid()) @db.Uuid
+  sessionId        String            @db.Uuid
+  session          MonitoringSession @relation(fields: [sessionId], references: [id])
+  userId           String            @db.Uuid
+  user             User              @relation(fields: [userId], references: [id])
+  minute           Int // 0-based index since session start; (sessionId, minute) is the idempotency key
+  startedAt        DateTime          @db.Timestamptz(3)
+  monitoredSec     Int // person in frame and calibrated
+  goodSec          Int // every category below its recovery threshold
+  neckSec          Int // a category counts while at or above its recovery threshold; they can overlap
+  shoulderSec      Int
+  slouchSec        Int
+  faceSec          Int // face in view: the blink-rate denominator
+  blinks           Int? // null when the face ran too slowly to see blinks that minute
+  incompleteBlinks Int?
+  medianDistanceCm Float?
+  medianPitch      Float? // absolute head pitch, degrees; compare with Baseline.facePitch
+  eyeBreaks        Int    @default(0) // verified 20-20-20 breaks completed this minute
+  yawns            Int    @default(0) // tiredness signs (experimental)
+  eyeClosures      Int    @default(0)
+
+  @@unique([sessionId, minute])
+  @@index([userId, startedAt])
 }
 
 model AuthSession {

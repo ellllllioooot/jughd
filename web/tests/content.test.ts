@@ -6,7 +6,7 @@ import {
   type ContentCategory,
   type ContentRecord,
 } from "../src/content";
-import { THRESHOLDS } from "../src/engine/thresholds";
+import { EYE, THRESHOLDS } from "../src/engine/thresholds";
 
 const CATEGORIES: ContentCategory[] = ["NECK", "SHOULDER", "SLOUCH", "GENERAL"];
 
@@ -49,6 +49,12 @@ describe("wellness content completeness (constitution III / SC-007)", () => {
     for (const [category, t] of Object.entries(THRESHOLDS)) {
       checkCitation({ id: `threshold ${category}`, citation: t.citation });
       expect(allowed.has(t.citation.source), `${category} source`).toBe(true);
+    }
+  });
+
+  it("eye-metric thresholds and copy cite their sources (spec 002)", () => {
+    for (const key of ["tooCloseCitation", "blinkRateCitation", "incompleteBlinkCitation"] as const) {
+      checkCitation({ id: key, citation: EYE[key] });
     }
   });
 

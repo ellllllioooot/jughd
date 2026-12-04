@@ -33,6 +33,14 @@ export const loginSchema = z.object({
 export const baselineSchema = z.object({
   landmarks: landmarksSchema,
   torsoScale: z.number().finite().positive(),
+  // spec 002 §2.4: face part of the calibration, absent when no face was tracked
+  face: z
+    .object({
+      pitch: z.number().finite().min(-90).max(90),
+      distanceCm: z.number().finite().positive().max(500),
+    })
+    .strict()
+    .optional(),
 });
 
 export const endSessionSchema = z.object({
@@ -52,6 +60,69 @@ export const alertInputSchema = z.object({
 
 export const alertsBatchSchema = z.object({
   alerts: z.array(alertInputSchema).min(1).max(200),
+});
+
+const sec = z.number().int().min(0).max(60);
+
+// spec 002 §2.1: one monitored minute, numbers only (constitution I)
+export const minuteInputSchema = z
+  .object({
+    minute: z.number().int().min(0).max(24 * 60),
+    startedAt: z.string().datetime(),
+    monitoredSec: sec,
+    goodSec: sec,
+    neckSec: sec,
+    shoulderSec: sec,
+    slouchSec: sec,
+    faceSec: sec,
+    blinks: z.number().int().min(0).max(200).nullable(),
+    incompleteBlinks: z.number().int().min(0).max(200).nullable(),
+    medianDistanceCm: z.number().finite().positive().max(500).nullable(),
+    medianPitch: z.number().finite().min(-90).max(90).nullable(),
+    eyeBreaks: z.number().int().min(0).max(10),
+    yawns: z.number().int().min(0).max(60),
+    eyeClosures: z.number().int().min(0).max(60),
+  })
+  .strict()
+  .refine(
+    (m) =>
+      m.goodSec <= m.monitoredSec &&
+      Math.max(m.neckSec, m.shoulderSec, m.slouchSec) <= m.monitoredSec &&
+      (m.blinks === null
+        ? m.incompleteBlinks === null
+        : m.incompleteBlinks !== null && m.incompleteBlinks <= m.blinks),
+    { message: "inconsistent minute" }
+  );
+
+// IANA zone of the viewer, for hour/weekday/day buckets on the dashboard
+export const timeZoneSchema = z
+  .string()
+  .max(64)
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "unknown time zone");
+
+export const minutesBatchSchema = z.object({
+  minutes: z.array(minuteInputSchema).min(1).max(200),
+});
+
+// admin diagnostics: flat rows of numbers and short strings only (constitution I)
+export const diagSchema = z.object({
+  run: z.string().uuid(),
+  rows: z
+    .array(
+      z.record(
+        z.string().max(40),
+        z.union([z.number().finite(), z.string().max(400), z.boolean(), z.null()])
+      )
+    )
+    .min(1)
+    .max(100),
 });
 
 export const verdictSchema = z.object({

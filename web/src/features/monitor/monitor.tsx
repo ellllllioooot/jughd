@@ -1,17 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { MonitorEngine } from "../../engine/engine";
-import type { AlertEvent, PostureState } from "../../engine/alert-manager";
-import type { Category } from "../../engine/thresholds";
+import { MonitorEngine, type LiveReading } from "../../engine/engine";
+import type { EyeStats } from "../../engine/face";
+import type { BreakReason } from "../../engine/breaks";
+import type { AlertEvent, PostureState, TimelineStats } from "../../engine/alert-manager";
+import { EYE, type Category } from "../../engine/thresholds";
 import { api, apiPath, type Session } from "../../lib/api";
 import { toPersianError } from "../../lib/errors";
-import { browserSupported, notifyUser, setSoundEnabled, soundEnabled, unlockAudio } from "../../lib/notify";
+import { CATEGORY_FA } from "../../lib/messages";
+import { EXERCISES, rankByAlertMix } from "../../content";
+import { ContentList } from "../dashboard/insights";
+import {
+  askNotificationPermission,
+  browserSupported,
+  ensureServiceWorker,
+  notifyUser,
+  playBeep,
+  setSoundEnabled,
+  soundEnabled,
+  unlockAudio,
+} from "../../lib/notify";
 import { startKeepalive, stopKeepalive } from "../../lib/keepalive";
 import { finalizeSession } from "../../lib/session-finalize";
 import { enqueue, flush, startOutbox, stopOutbox } from "../../lib/outbox";
+import { diagUploader } from "../../lib/diag";
+import { useAuth } from "../auth/auth-context";
 import { fa, faDuration } from "../../design/persian";
 import { CalibrationPanel } from "./calibration";
 import { SessionPanel } from "./session";
+import { EyeSummary } from "./eye-summary";
 import type { FeedbackAlert } from "./feedback";
 
 type Phase = "idle" | "calibrating" | "running" | "ended";
@@ -23,6 +40,7 @@ const CAMERA_ERRORS: Record<string, string> = {
 };
 
 export default function MonitorPage() {
+  const { user } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<MonitorEngine | null>(null);
@@ -30,8 +48,9 @@ export default function MonitorPage() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [personPresent, setPersonPresent] = useState(false);
-  const [hasBaseline, setHasBaseline] = useState(false);
+  const [baselineId, setBaselineId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [calibrating, setCalibrating] = useState(false);
   const [posture, setPosture] = useState<{ state: PostureState; category: Category | null }>({
     state: "paused",
     category: null,
@@ -43,6 +62,14 @@ export default function MonitorPage() {
   const [quotaWarning, setQuotaWarning] = useState<string | null>(null);
   const [quotaEnded, setQuotaEnded] = useState(false);
   const [backgroundDelayed, setBackgroundDelayed] = useState(false);
+  const [finalStats, setFinalStats] = useState<TimelineStats | null>(null);
+  const [finalEye, setFinalEye] = useState<EyeStats | null>(null);
+  const [live, setLive] = useState<LiveReading | null>(null);
+  const [breakDue, setBreakDue] = useState<BreakReason | null>(null);
+  const [breaksTaken, setBreaksTaken] = useState(0);
+  const [notifyPerm, setNotifyPerm] = useState<NotificationPermission>(() =>
+    "Notification" in window ? Notification.permission : "denied"
+  );
   const alertsRef = useRef<FeedbackAlert[]>([]);
   alertsRef.current = alerts;
   const sessionRef = useRef<Session | null>(null);
@@ -55,8 +82,9 @@ export default function MonitorPage() {
     if (!canvas || !video) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    // resizing reallocates the canvas: only when the camera size changes, not every frame
+    if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
+    if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!landmarks) return;
     ctx.fillStyle = "rgba(245, 185, 66, 0.9)";
@@ -71,8 +99,12 @@ export default function MonitorPage() {
   const endSession = useCallback(() => {
     const engine = engineRef.current;
     if (!engine || !session) return;
-    void flush(); // queued alerts/verdicts first (FR-007)
+    const lastMinute = engine.endMinutes();
+    if (lastMinute) enqueue({ type: "minute", sessionId: session.id, minute: lastMinute });
+    void flush(); // queued alerts/verdicts/minutes first (FR-007)
     const stats = engine.getStats();
+    setFinalStats(stats);
+    setFinalEye(engine.getEyeStats());
     const summary = {
       endedAt: new Date().toISOString(),
       durationSec: Math.round(stats.monitoredMs / 1000),
@@ -89,15 +121,43 @@ export default function MonitorPage() {
     stopKeepalive();
     stopOutbox();
     window.removeEventListener("beforeunload", finalizeHandler.current);
+    // the session is over: release the camera instead of leaving it on behind the summary
+    engine.stop();
+    (videoRef.current?.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
   }, [session]);
 
   const finalizeHandler = useRef<() => void>(() => {});
 
+  // only stable things inside (setters, refs, module functions): safe in long-lived listeners
+  function recordVerdict(clientKey: string, verdict: "REAL" | "FALSE") {
+    if (alertsRef.current.find((a) => a.id === clientKey)?.verdict !== "UNCONFIRMED") return;
+    setAlerts((prev) => prev.map((a) => (a.id === clientKey ? { ...a, verdict } : a)));
+    enqueue({ type: "verdict", clientKey, verdict });
+    void flush();
+  }
+
+  // YES/NO answered on a system notification while another tab or app was in front (sw.js)
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const onMessage = (e: MessageEvent) => {
+      const d = e.data as { type?: string; clientKey?: unknown; verdict?: unknown } | null;
+      if (d?.type === "verdict" && typeof d.clientKey === "string" && (d.verdict === "REAL" || d.verdict === "FALSE")) {
+        recordVerdict(d.clientKey, d.verdict);
+      }
+    };
+    sw.addEventListener("message", onMessage);
+    return () => sw.removeEventListener("message", onMessage);
+  }, []);
+
   async function startCamera() {
     setError(null);
     setBusy(true);
+    const diag = user?.admin ? diagUploader() : null;
+    let cameraOn = false;
     try {
       unlockAudio(); // user-gesture gate for audio (research §3)
+      void ensureServiceWorker();
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480 },
       });
@@ -105,9 +165,11 @@ export default function MonitorPage() {
       if (!video) return;
       video.srcObject = stream;
       await video.play();
+      cameraOn = true;
 
       const engine = new MonitorEngine();
       engineRef.current = engine;
+      if (diag) engine.enableDiag(diag);
       engine.addEventListener("frame", (e) => {
         const { landmarks } = (e as CustomEvent).detail;
         drawOverlay(landmarks);
@@ -121,8 +183,43 @@ export default function MonitorPage() {
         setPosture({ state: "deviation", category });
       });
       engine.addEventListener("background-delayed", () => setBackgroundDelayed(true));
-      // alert delivery (T027) + labeled-data pipeline (T035): SW notification,
-      // optional sound, and an outbox record keyed by the client UUID
+      // experimental too-close nudge (spec 002 §1.6): only during a session
+      engine.addEventListener("eye:too-close", () => {
+        if (!sessionRef.current) return;
+        void notifyUser({
+          title: "جغد — فاصله از صفحه",
+          body: `به نظر می‌رسد به صفحه خیلی نزدیک نشسته‌اید (کمتر از حدود ${fa(EYE.tooCloseCm)} سانتی‌متر). کمی عقب‌تر بنشینید. (آزمایشی)`,
+          tag: "eye-too-close",
+        });
+      });
+      // eye breaks (spec 002 §2.6–2.8): due/taken come from the engine, only during a session
+      engine.addEventListener("break:due", (e) => {
+        const { reason } = (e as CustomEvent<{ reason: BreakReason }>).detail;
+        setBreakDue(reason);
+        if (document.hidden || !document.hasFocus()) {
+          void notifyUser({
+            title: "جغد — استراحت چشم",
+            body:
+              reason === "interval"
+                ? "۲۰ دقیقه گذشت: ۲۰ ثانیه به نقطه‌ای دور نگاه کنید."
+                : reason === "blink"
+                  ? "پلک‌زدن شما کم شده است؛ ۲۰ ثانیه به نقطه‌ای دور نگاه کنید. (آزمایشی)"
+                  : "نشانه‌های خستگی دیده شد؛ یک استراحت کوتاه بگیرید. (آزمایشی)",
+            tag: "eye-break",
+          });
+        }
+      });
+      engine.addEventListener("break:taken", () => {
+        setBreakDue(null);
+        setBreaksTaken(engine.getBreakCount());
+      });
+      // per-minute data (spec 002 §2.3), through the outbox like alerts
+      engine.addEventListener("minute", (e) => {
+        const sid = sessionRef.current?.id;
+        if (sid) enqueue({ type: "minute", sessionId: sid, minute: (e as CustomEvent).detail });
+      });
+      // alert delivery (T027) + labeled-data pipeline (T035): SW notification when the
+      // user is elsewhere, optional sound, and an outbox record keyed by the client UUID
       engine.addEventListener("alert", (e) => {
         const alert = (e as CustomEvent).detail as AlertEvent;
         setAlerts((prev) => [...prev, { ...alert, verdict: "UNCONFIRMED" }]);
@@ -139,22 +236,35 @@ export default function MonitorPage() {
             },
           });
         }
-        void notifyUser({
-          title: "جغد — هشدار وضعیت بدن",
-          body: alert.reason,
-          tag: alert.id,
-          withSound: soundOn,
-        });
+        // in this tab the alert list asks for the verdict; elsewhere the notification does
+        if (document.hidden || !document.hasFocus()) {
+          void notifyUser({
+            title: "جغد — هشدار وضعیت بدن",
+            body: `${alert.reason}. درست تشخیص دادیم؟`,
+            tag: "posture-alert",
+            verdictFor: alert.id,
+          });
+        } else if (soundEnabled()) {
+          playBeep();
+        }
       });
       await engine.start(video);
 
       const current = await api.getCurrentBaseline().catch(() => null);
-      setHasBaseline(current !== null);
-      if (current) engine.setBaseline({ landmarks: current.baseline.landmarks, torsoScale: current.baseline.torsoScale });
+      setBaselineId(current?.baseline.id ?? null);
+      if (current) {
+        const { landmarks, torsoScale, face } = current.baseline;
+        engine.setBaseline({ landmarks, torsoScale, face: face ?? undefined });
+      }
       setPhase("calibrating");
     } catch (err) {
       const name = (err as { name?: string }).name ?? "";
-      setError(CAMERA_ERRORS[name] ?? "خطا در دسترسی به دوربین.");
+      diag?.({ kind: "end", error: `${name}: ${(err as Error)?.message ?? err}`.slice(0, 300) });
+      setError(
+        cameraOn
+          ? "بارگذاری مدل تشخیص ناموفق بود. اتصال اینترنت را بررسی و صفحه را دوباره بارگذاری کنید."
+          : CAMERA_ERRORS[name] ?? "خطا در دسترسی به دوربین."
+      );
     } finally {
       setBusy(false);
     }
@@ -164,13 +274,34 @@ export default function MonitorPage() {
     const engine = engineRef.current;
     if (!engine) return;
     setBusy(true);
+    setCalibrating(true);
     setError(null);
     try {
-      const b = engine.calibrate();
-      const res = await api.createBaseline({ landmarks: b.landmarks, torsoScale: b.torsoScale });
+      const b = await engine.calibrate().catch(() => null);
+      if (!b) {
+        setError("تنظیم انجام نشد. در این ۲ ثانیه ثابت و روبه‌روی دوربین بنشینید و دوباره امتحان کنید.");
+        return;
+      }
+      const res = await api.createBaseline({ landmarks: b.landmarks, torsoScale: b.torsoScale, face: b.face });
       engine.setBaseline(b);
-      setHasBaseline(true);
+      setBaselineId(res.baseline.id);
+    } catch (err) {
+      setError(toPersianError(err));
+    } finally {
+      setBusy(false);
+      setCalibrating(false);
+    }
+  }
 
+  async function onStartSession() {
+    const engine = engineRef.current;
+    if (!engine || !baselineId) return;
+    // its own click, not alongside the camera prompt: Chrome quiets a second concurrent
+    // request into an omnibox chip. Alerts reach another tab or app only as notifications.
+    void askNotificationPermission().then(setNotifyPerm);
+    setBusy(true);
+    setError(null);
+    try {
       // warn when remaining quota is short (spec edge case)
       const quota = await api.quota().catch(() => null);
       const remaining = quota ? quota.limitSeconds - quota.usedSeconds : Infinity;
@@ -180,15 +311,19 @@ export default function MonitorPage() {
         );
       }
 
-      const { session: created } = await api.createSession({ baselineId: res.baseline.id });
+      const { session: created } = await api.createSession({ baselineId });
       engine.resetStats();
       setAlerts([]);
+      setBreakDue(null);
+      setBreaksTaken(0);
       setSession(created);
       setPhase("running");
       startKeepalive(); // background-tab timer exemption (research §4)
       startOutbox(); // periodic + online flush of queued feedback (research §10)
 
       finalizeHandler.current = () => {
+        const lastMinute = engine.endMinutes();
+        if (lastMinute) enqueue({ type: "minute", sessionId: created.id, minute: lastMinute });
         void flush();
         const stats = engine.getStats();
         finalizeSession(created.id, {
@@ -211,6 +346,7 @@ export default function MonitorPage() {
       const engine = engineRef.current;
       if (engine && phase === "running") {
         setMonitoredSec(Math.round(engine.getStats().monitoredMs / 1000));
+        setLive(engine.getLive());
       }
     }, 1000);
     return () => window.clearInterval(id);
@@ -226,6 +362,12 @@ export default function MonitorPage() {
       stream?.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  // alerts the user marked as false alarms are not counted as bad posture
+  const alertMix: Partial<Record<Category, number>> = {};
+  for (const a of alerts) {
+    if (a.verdict !== "FALSE") alertMix[a.category] = (alertMix[a.category] ?? 0) + 1;
+  }
 
   if (!supported) {
     return (
@@ -273,10 +415,12 @@ export default function MonitorPage() {
           {phase === "calibrating" && (
             <CalibrationPanel
               personPresent={personPresent}
-              hasBaseline={hasBaseline}
+              hasBaseline={baselineId !== null}
               busy={busy}
+              calibrating={calibrating}
               error={error}
               onCalibrate={onCalibrate}
+              onStart={onStartSession}
             />
           )}
 
@@ -287,6 +431,7 @@ export default function MonitorPage() {
                 posture={posture}
                 alerts={alerts}
                 monitoredSec={monitoredSec}
+                live={live}
                 soundOn={soundOn}
                 onToggleSound={() => {
                   const next = !soundOn;
@@ -294,12 +439,18 @@ export default function MonitorPage() {
                   setSoundEnabled(next);
                 }}
                 onEnd={endSession}
-                onVerdict={(clientKey, verdict) => {
-                  setAlerts((prev) =>
-                    prev.map((a) => (a.id === clientKey ? { ...a, verdict } : a))
-                  );
-                  enqueue({ type: "verdict", clientKey, verdict });
-                  void flush();
+                onVerdict={recordVerdict}
+                notifyPerm={notifyPerm}
+                onEnableNotify={() => void askNotificationPermission().then(setNotifyPerm)}
+                breakDue={breakDue}
+                breaksTaken={breaksTaken}
+                onBreakDismiss={() => {
+                  engineRef.current?.dismissBreak();
+                  setBreakDue(null);
+                }}
+                onBreakSnooze={() => {
+                  engineRef.current?.snoozeBreak();
+                  setBreakDue(null);
                 }}
                 backgroundDelayed={backgroundDelayed}
               />
@@ -315,10 +466,29 @@ export default function MonitorPage() {
                   ماه بعد جلسه جدیدی آغاز نمی‌شود.
                 </p>
               )}
-              <p>
-                زمان مانیتورینگ: {faDuration(monitoredSec)} — امتیاز وضعیت:{" "}
-                {fa(Math.round(engineRef.current?.getStats().postureScore ?? 0))} از ۱۰۰
-              </p>
+              {finalStats && (
+                <p>
+                  زمان مانیتورینگ: {faDuration(Math.round(finalStats.monitoredMs / 1000))} — امتیاز
+                  وضعیت: {fa(Math.round(finalStats.postureScore))} از ۱۰۰
+                  <br />
+                  زمان در وضعیت نامناسب:{" "}
+                  {faDuration(Math.round((finalStats.monitoredMs - finalStats.goodMs) / 1000))}
+                </p>
+              )}
+              {Object.keys(alertMix).length === 0 ? (
+                <p>در این جلسه هشداری ثبت نشد.</p>
+              ) : (
+                <ul>
+                  {(Object.keys(alertMix) as Category[]).map((c) => (
+                    <li key={c}>
+                      {CATEGORY_FA[c]}: {fa(alertMix[c] ?? 0)} بار
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {finalEye && <EyeSummary stats={finalEye} />}
+              <h3>تمرین‌های پیشنهادی</h3>
+              <ContentList records={rankByAlertMix(EXERCISES, alertMix).slice(0, 2)} />
               <Link to="/dashboard" className="btn btn-primary">
                 مشاهده در داشبورد
               </Link>

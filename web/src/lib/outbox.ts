@@ -1,7 +1,8 @@
-// Client outbox (research §10 / FR-007): alerts + verdicts queue in
+// Client outbox (research §10 / FR-007): alerts, verdicts and per-minute records queue in
 // localStorage keyed by client UUIDs and flush with idempotent upserts —
 // network failure never drops feedback.
 import { api, type AlertCategory, type Landmark } from "./api";
+import type { MinuteRecord } from "../engine/minutes";
 
 export type OutboxRecord =
   | {
@@ -14,7 +15,8 @@ export type OutboxRecord =
         landmarksSnapshot: Landmark[];
       };
     }
-  | { type: "verdict"; clientKey: string; verdict: "REAL" | "FALSE" };
+  | { type: "verdict"; clientKey: string; verdict: "REAL" | "FALSE" }
+  | { type: "minute"; sessionId: string; minute: MinuteRecord };
 
 const QUEUE_KEY = "jughd.outbox";
 const IDS_KEY = "jughd.alert-ids";
@@ -22,6 +24,8 @@ const IDS_KEY = "jughd.alert-ids";
 let flushTimer: number | null = null;
 let nextAttemptAt = 0;
 let backoffMs = 5000;
+let inFlight: Promise<void> | null = null;
+const MINUTES_PER_BATCH = 200; // the server's batch limit
 
 function readQueue(): OutboxRecord[] {
   try {
@@ -63,10 +67,16 @@ export function pendingCount(): number {
 }
 
 /**
- * Flush queue: alerts first (learning clientKey → server id), then verdicts.
- * Safe to call concurrently — records drop only after server acknowledgement.
+ * Flush queue: alerts first (learning clientKey → server id), then verdicts and minutes.
+ * Safe to call concurrently — one flush runs at a time and records drop only after
+ * server acknowledgement.
  */
-export async function flush(): Promise<void> {
+export function flush(): Promise<void> {
+  inFlight ??= flushOnce().finally(() => (inFlight = null));
+  return inFlight;
+}
+
+async function flushOnce(): Promise<void> {
   if (Date.now() < nextAttemptAt) return;
   const queue = readQueue();
   if (queue.length === 0) return;
@@ -120,7 +130,28 @@ export async function flush(): Promise<void> {
     }
   }
 
-  writeQueue(remaining);
+  const minutesBySession = new Map<string, MinuteRecord[]>();
+  for (const r of queue) {
+    if (r.type !== "minute") continue;
+    minutesBySession.set(r.sessionId, [...(minutesBySession.get(r.sessionId) ?? []), r.minute]);
+  }
+  for (const [sessionId, minutes] of minutesBySession) {
+    for (let i = 0; i < minutes.length; i += MINUTES_PER_BATCH) {
+      const batch = minutes.slice(i, i + MINUTES_PER_BATCH);
+      try {
+        await api.addMinutes(sessionId, batch);
+      } catch (err) {
+        const code = (err as { code?: string }).code;
+        if (code === "VALIDATION_ERROR" || code === "NOT_FOUND") continue; // retrying cannot help
+        failure = true;
+        remaining.push(...batch.map((minute) => ({ type: "minute" as const, sessionId, minute })));
+      }
+    }
+  }
+
+  // records enqueued while this flush awaited the network are kept, not overwritten
+  const seen = new Set(queue.map((r) => JSON.stringify(r)));
+  writeQueue([...remaining, ...readQueue().filter((r) => !seen.has(JSON.stringify(r)))]);
   if (failure) {
     // exponential backoff (research §10)
     nextAttemptAt = Date.now() + backoffMs;

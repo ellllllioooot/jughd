@@ -3,11 +3,13 @@ import {
   alertsBatchSchema,
   endSessionSchema,
   listSessionsSchema,
+  minutesBatchSchema,
 } from "../lib/validation";
 import { requireAuth } from "../lib/session";
 import { z } from "zod";
 import { createSession, endSession, publicSession } from "../services/session-service";
 import { addAlerts, publicAlert } from "../services/feedback-service";
+import { addMinutes } from "../services/minute-service";
 import { getSessionWithAlerts, listSessions } from "../services/session-query";
 
 export const sessionsRouter = Router();
@@ -39,6 +41,15 @@ sessionsRouter.post("/:id/alerts", requireAuth, async (req, res, next) => {
     const { alerts } = alertsBatchSchema.parse(req.body);
     const result = await addAlerts(req.user!.id, req.params.id, alerts);
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+sessionsRouter.post("/:id/minutes", requireAuth, async (req, res, next) => {
+  try {
+    const { minutes } = minutesBatchSchema.parse(req.body);
+    res.json(await addMinutes(req.user!.id, req.params.id, minutes));
   } catch (err) {
     next(err);
   }

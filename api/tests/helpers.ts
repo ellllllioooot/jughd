@@ -8,7 +8,7 @@ export const app = createApp();
 export async function resetDb() {
   resetRateLimits();
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "PostureAlert", "MonitoringSession", "AuthSession", "PushSubscription", "Baseline", "User" CASCADE'
+    'TRUNCATE TABLE "SessionMinute", "PostureAlert", "MonitoringSession", "AuthSession", "PushSubscription", "Baseline", "User" CASCADE'
   );
 }
 

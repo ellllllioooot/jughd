@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "postinstall": "mkdir -p public/mediapipe-wasm && cp node_modules/@mediapipe/tasks-vision/wasm/* public/mediapipe-wasm/",
+    "predev": "node scripts/fetch-models.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/fetch-models.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run"
