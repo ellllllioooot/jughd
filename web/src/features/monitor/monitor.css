@@ -1,0 +1,333 @@
+/* Monitor: the owl's rail (guide + alert deck) beside the camera stage and live instruments.
+   Phone order puts the owl first, then the stage, then the questions, then the numbers. */
+
+.monitor {
+  padding-block: var(--space-6) var(--space-16);
+}
+
+.monitor-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.monitor-rail,
+.monitor-main {
+  display: contents;
+}
+.rail-guide {
+  order: 1;
+}
+.stage {
+  order: 2;
+}
+.rail-deck {
+  order: 3;
+}
+.main-rest {
+  order: 4;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+@media (min-width: 960px) {
+  .monitor-grid {
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-8);
+  }
+  .monitor-rail,
+  .monitor-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  .monitor-main {
+    gap: var(--space-5);
+  }
+}
+
+.monitor-unsupported {
+  max-width: 620px;
+  padding-block: var(--space-16);
+}
+
+/* ---- stage: the mirrored camera, an oval-cornered window ---- */
+
+.stage {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+.stage[data-phase="ended"] {
+  display: none;
+}
+.stage-video,
+.stage-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* a mirror is what people expect to see of themselves */
+}
+.stage-video {
+  background: var(--color-surface);
+}
+
+.stage-idle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--space-5);
+  text-align: center;
+}
+.stage-idle > p {
+  position: relative;
+  max-width: 34ch;
+}
+
+.stage-top {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+.stage-badge {
+  min-height: 36px;
+}
+.stage-badge:not(.chip-alert):not(.chip-ok) {
+  background: rgba(10, 15, 36, 0.78);
+}
+.stage-clock {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: rgba(10, 15, 36, 0.78);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* seat guide: dashed until a person is in frame, teal once they are */
+.calib-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.calib-line {
+  fill: none;
+  stroke: var(--color-ink-muted);
+  stroke-width: 3;
+  stroke-dasharray: 10 10;
+  stroke-linecap: round;
+  opacity: 0.6;
+  transition: stroke var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out);
+}
+.calib-frame[data-ready="true"] .calib-line {
+  stroke: var(--color-teal);
+  opacity: 0.9;
+}
+.calib-ring {
+  fill: none;
+  stroke: var(--color-teal);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: calib-fill 2s linear forwards;
+}
+@keyframes calib-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---- live instruments ---- */
+
+.live-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.live-strip > .stat {
+  flex: 1 1 120px;
+}
+.live-strip dd {
+  margin: 0;
+}
+
+/* ---- ribbon: the session so far ---- */
+
+.ribbon {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ribbon-track {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  height: 34px;
+  padding-block-start: 12px; /* room for the alert marks */
+}
+.ribbon-track > span {
+  flex: 1;
+  border-radius: 2px;
+}
+.ribbon [data-s="ok"] {
+  background: var(--color-teal);
+}
+.ribbon [data-s="deviation"] {
+  background: var(--color-ink);
+}
+.ribbon [data-s="paused"] {
+  background: var(--color-surface-3);
+}
+.ribbon-mark {
+  position: absolute;
+  inset-block-start: 0;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: -3px;
+  border-radius: 50%;
+  background: var(--color-ink-muted);
+}
+.ribbon-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* ---- alert deck ---- */
+
+.deck {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.deck-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.deck-stack {
+  display: grid;
+}
+.deck-card {
+  grid-area: 1 / 1;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  transform-origin: 50% 100%;
+  transition:
+    transform var(--dur) var(--ease-out),
+    opacity var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
+  animation: deck-in var(--dur) var(--ease-out);
+}
+.deck-card[data-layer="1"] {
+  transform: translateY(10px) scale(0.95);
+  background: var(--color-surface);
+}
+.deck-card[data-layer="2"] {
+  transform: translateY(20px) scale(0.9);
+  background: var(--color-surface);
+  opacity: 0.6;
+}
+.deck-card[data-leaving="REAL"] {
+  transform: translate(-30%, -10px) rotate(-5deg);
+  opacity: 0;
+}
+.deck-card[data-leaving="FALSE"] {
+  transform: translate(30%, -10px) rotate(5deg);
+  opacity: 0;
+}
+@keyframes deck-in {
+  from {
+    opacity: 0;
+  }
+}
+.deck-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+.deck-cue {
+  font-weight: 500;
+  line-height: 1.7;
+}
+
+.tally {
+  border-block-start: 1px solid var(--color-border);
+  padding-block-start: var(--space-2);
+}
+.tally > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+.tally-dots {
+  display: flex;
+  gap: 3px;
+}
+.tally-dots > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-teal);
+}
+.tally-dots > i[data-v="FALSE"] {
+  background: transparent;
+  border: 1.5px solid var(--color-ink-muted);
+  box-sizing: border-box;
+}
+.tally-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.tally-list > li {
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+
+/* ---- end of session ---- */
+
+.summary-cats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.summary-cats > li > :nth-child(3) {
+  margin-inline-start: auto;
+}
+
+.eye-list {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}

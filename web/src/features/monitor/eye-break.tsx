@@ -3,54 +3,43 @@ import { EYE } from "../../engine/thresholds";
 import type { BreakReason } from "../../engine/breaks";
 import { fa } from "../../design/persian";
 
-interface Props {
-  due: BreakReason | null;
-  onDismiss: () => void;
-  onSnooze: () => void;
-}
-
-const COPY: Record<BreakReason, { title: string; body: string; citation: Citation | null }> = {
-  interval: { title: EYE_BREAK_RULE.title_fa, body: EYE_BREAK_RULE.body_fa, citation: EYE_BREAK_RULE.citation },
+export const BREAK_COPY: Record<BreakReason, { title: string; body: string; citation: Citation | null }> = {
+  interval: {
+    title: `${fa(EYE_BREAK_RULE.intervalMinutes)} دقیقه شد. چشمات یه استراحت می‌خوان.`,
+    body: "۲۰ ثانیه یه جای دور رو نگاه کن، حدود ۶ متر اون‌طرف‌تر. قانون ۲۰-۲۰-۲۰ همینه.",
+    citation: EYE_BREAK_RULE.citation,
+  },
   blink: {
-    title: "پلک‌زدن کم شده است (آزمایشی)",
-    body: "پلک‌زدن شما نسبت به شروع این دوره کار به کمتر از نصف رسیده است. ۲۰ ثانیه به نقطه‌ای دور نگاه کنید.",
+    title: "کم پلک می‌زنی (آزمایشی)",
+    body: "پلک‌زدنت از اول این دوره کار نصف شده. ۲۰ ثانیه یه جای دور رو نگاه کن.",
     citation: EYE.blinkRateCitation,
   },
   tired: {
-    title: "نشانه‌های خستگی (آزمایشی)",
-    body: "چند بار خمیازه یا بسته‌ماندن طولانی چشم‌ها دیده شد. یک استراحت کوتاه بگیرید و از صفحه دور شوید.",
+    title: "یه کم خسته به نظر میای (آزمایشی)",
+    body: "چند بار خمیازه یا چشمای طولانی بسته دیدم. پاشو یه دوری بزن و از صفحه دور شو.",
     citation: null,
   },
 };
 
-/** Break reminder (T042 / FR-013, spec 002 §2.6–2.8): the engine decides when it is due and
- *  counts the break only after 20 s of actually looking away; "got it" counts nothing. */
-export function EyeBreakReminder({ due, onDismiss, onSnooze }: Props) {
-  if (!due) return null;
-  const c = COPY[due];
+/** Break reminder in the owl's bubble (T042 / FR-013, spec 002 §2.6–2.8): the engine decides
+ *  when it is due and counts the break only after 20 s of looking away; "got it" counts nothing. */
+export function BreakMessage({ due }: { due: BreakReason }) {
+  const c = BREAK_COPY[due];
   return (
-    <aside className="card stack" role="status">
+    <>
       <strong>{c.title}</strong>
       <p>{c.body}</p>
-      <p style={{ color: "var(--color-ink-muted)", fontSize: "var(--text-sm)" }}>
-        وقتی {fa(20)} ثانیه از صفحه دور نگاه کنید یا از پشت میز بلند شوید، استراحت خودکار ثبت می‌شود.
+      <p className="small muted">
+        وقتی {fa(20)} ثانیه از صفحه دور نگاه کنی یا از پشت میز پاشی، خودم استراحتو ثبت می‌کنم.
       </p>
       {c.citation && (
-        <p style={{ color: "var(--color-ink-muted)", fontSize: "var(--text-sm)" }}>
-          منبع: {c.citation.reference} —{" "}
+        <p className="xs muted">
+          منبع: {c.citation.reference}،{" "}
           <a href={c.citation.url} target="_blank" rel="noreferrer">
             {c.citation.source}
           </a>
         </p>
       )}
-      <div className="row">
-        <button className="btn btn-primary" onClick={onDismiss}>
-          متوجه شدم
-        </button>
-        <button className="btn" onClick={onSnooze}>
-          {fa(5)} دقیقه بعد
-        </button>
-      </div>
-    </aside>
+    </>
   );
 }

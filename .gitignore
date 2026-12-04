@@ -16,3 +16,6 @@ Thumbs.db
 # MediaPipe runtime assets, fetched by npm scripts (postinstall / fetch-models)
 web/public/mediapipe-wasm/
 web/public/models/
+
+# TypeScript incremental build cache
+*.tsbuildinfo

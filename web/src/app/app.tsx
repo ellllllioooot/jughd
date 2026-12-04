@@ -1,62 +1,70 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/auth-context";
 import { RequireAuth } from "./protected";
 import { ErrorBoundary } from "./error-boundary";
 import { Owl } from "../design/owl";
 import { fa } from "../design/persian";
+import "./app.css";
 
 const LandingPage = lazy(() => import("../features/landing/landing"));
-const LoginPage = lazy(() => import("../features/auth/login"));
-const RegisterPage = lazy(() => import("../features/auth/register"));
+const AuthPage = lazy(() => import("../features/auth/auth-page"));
 const MonitorPage = lazy(() => import("../features/monitor/monitor"));
 const DashboardPage = lazy(() => import("../features/dashboard/dashboard"));
 
 function Header() {
   const { user, logout, quota } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // the auth sheet is its own scene with its own way home
+  if (pathname === "/login" || pathname === "/register") return null;
+  const usedPct = quota ? Math.min(100, (100 * quota.usedSeconds) / Math.max(1, quota.limitSeconds)) : 0;
   return (
-    <header
-      className="row"
-      style={{
-        justifyContent: "space-between",
-        padding: "var(--space-3) var(--space-6)",
-        borderBottom: "1px solid var(--color-border)",
-      }}
-    >
-      <Link to="/" className="row" style={{ textDecoration: "none", color: "inherit", gap: "var(--space-2)" }}>
-        <Owl size={36} />
-        <strong>جغد</strong>
-      </Link>
-      <nav className="row">
+    <header className="app-header">
+      <div className="page app-header-inner">
+        <Link to="/" className="brand">
+          <Owl size={34} />
+          <span>جغد</span>
+        </Link>
         {user ? (
           <>
-            <Link to="/monitor">مانیتورینگ</Link>
-            <Link to="/dashboard">داشبورد</Link>
-            {quota && (
-              <span style={{ color: "var(--color-ink-muted)", fontSize: "var(--text-sm)" }}>
-                {fa(Math.floor(quota.usedSeconds / 3600))} از {fa(Math.floor(quota.limitSeconds / 3600))} ساعت
-              </span>
-            )}
-            <button
-              className="btn"
-              onClick={async () => {
-                await logout();
-                navigate("/", { replace: true });
-              }}
-            >
-              خروج
-            </button>
+            <nav className="app-nav" aria-label="بخش‌ها">
+              <NavLink to="/monitor">پایش</NavLink>
+              <NavLink to="/dashboard">داشبورد</NavLink>
+            </nav>
+            <div className="app-header-end">
+              {quota && (
+                <span className="quota-mini" title="سهمیه‌ی این ماه">
+                  <span className="quota-mini-bar" aria-hidden>
+                    <i style={{ inlineSize: `${usedPct}%` }} />
+                  </span>
+                  <span className="xs muted num">
+                    {fa(Math.floor(quota.usedSeconds / 3600))} از {fa(Math.floor(quota.limitSeconds / 3600))} ساعت
+                  </span>
+                </span>
+              )}
+              <button
+                className="btn btn-ghost"
+                onClick={async () => {
+                  await logout();
+                  navigate("/", { replace: true });
+                }}
+              >
+                خروج
+              </button>
+            </div>
           </>
         ) : (
-          <>
-            <Link to="/login">ورود</Link>
-            <Link to="/register" className="btn btn-primary">
-              ثبت‌نام
+          <div className="app-header-end">
+            <Link to="/login" className="btn btn-ghost">
+              ورود
             </Link>
-          </>
+            <Link to="/register" className="btn btn-primary">
+              ساخت حساب
+            </Link>
+          </div>
         )}
-      </nav>
+      </div>
     </header>
   );
 }
@@ -67,11 +75,17 @@ export function App() {
       <AuthProvider>
         <BrowserRouter>
           <Header />
-          <Suspense fallback={<p style={{ padding: "var(--space-8)" }}>در حال بارگیری…</p>}>
+          <Suspense
+            fallback={
+              <p className="page-loading" role="status">
+                <span className="spinner" aria-hidden /> یه لحظه…
+              </p>
+            }
+          >
             <Routes>
               <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/login" element={<AuthPage mode="login" />} />
+              <Route path="/register" element={<AuthPage mode="register" />} />
               <Route
                 path="/monitor"
                 element={

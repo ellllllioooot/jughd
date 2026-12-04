@@ -1,122 +1,172 @@
-import type { AlertCategory } from "../../lib/api";
+import { useState } from "react";
 import { CATEGORY_FA } from "../../lib/messages";
-import { fa, faDuration } from "../../design/persian";
+import { fa } from "../../design/persian";
+import { CategoryGlyph } from "../../design/glyphs";
 import type { PostureState } from "../../engine/alert-manager";
 import type { Category } from "../../engine/thresholds";
 import type { LiveReading } from "../../engine/engine";
-import { FeedbackList, type FeedbackAlert } from "./feedback";
-import { EyeBreakReminder } from "./eye-break";
-import type { BreakReason } from "../../engine/breaks";
 
-interface Props {
-  posture: { state: PostureState; category: Category | null };
-  alerts: FeedbackAlert[];
-  monitoredSec: number;
-  live: LiveReading | null;
-  soundOn: boolean;
-  onToggleSound: () => void;
-  onEnd: () => void;
-  onVerdict: (clientKey: string, verdict: "REAL" | "FALSE") => void;
-  backgroundDelayed: boolean;
-  notifyPerm: NotificationPermission;
-  onEnableNotify: () => void;
-  breakDue: BreakReason | null;
-  breaksTaken: number;
-  onBreakDismiss: () => void;
-  onBreakSnooze: () => void;
+export type Posture = { state: PostureState; category: Category | null };
+
+/** ۱۲:۳۴ or ۱:۰۲:۰۳ */
+export function clockFa(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return fa(h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`);
 }
 
-const STATE_COPY: Record<PostureState, string> = {
-  ok: "وضعیت بدن خوب است",
-  deviation: "انحراف وضعیت",
-  paused: "متوقف — شخص در تصویر نیست",
-};
+/** Posture state on the stage: amber only when the alert names a category. */
+export function StageBadge({ posture }: { posture: Posture }) {
+  if (posture.state === "deviation" && posture.category) {
+    return (
+      <span className="chip chip-alert stage-badge">
+        <CategoryGlyph category={posture.category} size={20} />
+        {CATEGORY_FA[posture.category]}
+      </span>
+    );
+  }
+  if (posture.state === "ok") return <span className="chip chip-ok stage-badge">وضعیتت خوبه</span>;
+  return <span className="chip stage-badge">منتظرتم</span>;
+}
 
-function pitchCopy(delta: number): string {
+function pitchShort(delta: number | null): string {
+  if (delta === null) return "نامشخص";
   const d = Math.round(delta);
-  if (Math.abs(d) < 3) return "مثل حالت اولیه";
-  return `${fa(Math.abs(d))} درجه ${d > 0 ? "پایین‌تر" : "بالاتر"} از حالت اولیه`;
+  if (Math.abs(d) < 3) return "مثل اول";
+  return `${fa(Math.abs(d))}° ${d > 0 ? "پایین‌تر" : "بالاتر"}`;
 }
 
-/** Live session UI (T024): posture state, paused semantics, sound toggle. */
-export function SessionPanel({
-  posture,
-  alerts,
+/** Live instruments under the stage (T024, spec 002 §1.8). */
+export function LiveStrip({
+  score,
   monitoredSec,
   live,
+  breaksTaken,
+}: {
+  score: number;
+  monitoredSec: number;
+  live: LiveReading | null;
+  breaksTaken: number;
+}) {
+  const items: { label: string; value: string; hint?: string }[] = [
+    { label: "امتیاز وضعیت از ۱۰۰", value: monitoredSec > 0 ? fa(Math.round(score)) : "۰" },
+    {
+      label: "فاصله تا صفحه (تخمینی)",
+      value: live ? `${fa(Math.round(live.distanceCm))} سانت` : "نامشخص",
+    },
+    { label: "سر نسبت به حالت اولیه", value: pitchShort(live?.pitchDelta ?? null) },
+    {
+      label: "پلک در دقیقه‌ی گذشته",
+      value: live?.blinksLastMin != null ? fa(live.blinksLastMin) : "نامشخص",
+    },
+    { label: "استراحت چشم", value: `${fa(breaksTaken)} بار` },
+  ];
+  return (
+    <dl className="live-strip">
+      {items.map((it) => (
+        <div key={it.label} className="stat">
+          <dt className="stat-label">{it.label}</dt>
+          <dd className="stat-value">{it.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const MAX_BUCKETS = 90;
+
+/** The session so far as one ribbon: a bucket per few seconds, alert marks above it.
+    RTL: the session starts at the right edge and "now" is on the left. */
+export function Ribbon({ samples, marks }: { samples: PostureState[]; marks: number[] }) {
+  const n = samples.length;
+  if (n < 2) return null;
+  const count = Math.min(MAX_BUCKETS, n);
+  const buckets: PostureState[] = [];
+  for (let b = 0; b < count; b++) {
+    const slice = samples.slice(Math.floor((b * n) / count), Math.floor(((b + 1) * n) / count));
+    const dev = slice.filter((s) => s === "deviation").length;
+    const paused = slice.filter((s) => s === "paused").length;
+    buckets.push(dev * 2 >= slice.length ? "deviation" : paused * 2 > slice.length ? "paused" : "ok");
+  }
+  const watched = samples.filter((s) => s !== "paused").length;
+  const good = samples.filter((s) => s === "ok").length;
+  const goodPct = watched > 0 ? Math.round((100 * good) / watched) : 0;
+
+  return (
+    <figure className="ribbon">
+      <div
+        className="ribbon-track"
+        role="img"
+        aria-label={`خط زمانی جلسه: ${fa(goodPct)} درصد وضعیت خوب، ${fa(marks.length)} هشدار`}
+      >
+        {buckets.map((s, i) => (
+          <span key={i} data-s={s} />
+        ))}
+        {marks.map((m, i) => (
+          <i key={i} className="ribbon-mark" style={{ insetInlineStart: `${(100 * m) / n}%` }} />
+        ))}
+      </div>
+      <figcaption className="row spread xs muted">
+        <span>شروع</span>
+        <span className="row">
+          <span className="ribbon-key" data-s="ok" /> خوب
+          <span className="ribbon-key" data-s="deviation" /> نامناسب
+          <span className="ribbon-key" data-s="paused" /> نبودی
+        </span>
+        <span>الان</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** One banner at a time, most important first; each can be put away. */
+export function SessionNotice({ notices }: { notices: { id: string; text: string }[] }) {
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const top = notices.find((n) => !dismissed.includes(n.id));
+  if (!top) return null;
+  return (
+    <div className="banner" role="status">
+      <p>{top.text}</p>
+      <button className="btn btn-ghost btn-sm" onClick={() => setDismissed((d) => [...d, top.id])}>
+        باشه
+      </button>
+    </div>
+  );
+}
+
+export function SessionControls({
   soundOn,
   onToggleSound,
-  onEnd,
-  onVerdict,
-  backgroundDelayed,
   notifyPerm,
   onEnableNotify,
-  breakDue,
-  breaksTaken,
-  onBreakDismiss,
-  onBreakSnooze,
-}: Props) {
+  onEnd,
+}: {
+  soundOn: boolean;
+  onToggleSound: () => void;
+  notifyPerm: NotificationPermission;
+  onEnableNotify: () => void;
+  onEnd: () => void;
+}) {
   return (
-    <section className="stack">
-      <div className="card stack" aria-live="polite">
-        <strong>
-          {STATE_COPY[posture.state]}
-          {posture.state === "deviation" && posture.category
-            ? ` — ${CATEGORY_FA[posture.category as AlertCategory]}`
-            : ""}
-        </strong>
-        <span style={{ color: "var(--color-ink-muted)" }}>
-          زمان مانیتورینگ: {faDuration(monitoredSec)}
-        </span>
-        {live && (
-          <span style={{ color: "var(--color-ink-muted)", fontSize: "var(--text-sm)" }}>
-            فاصله تا صفحه (تخمینی): حدود {fa(Math.round(live.distanceCm))} سانتی‌متر
-            {live.pitchDelta !== null && ` · سر: ${pitchCopy(live.pitchDelta)}`}
-            {live.blinksLastMin !== null && ` · پلک‌زدن: ${fa(live.blinksLastMin)} بار در دقیقه گذشته`}
-          </span>
-        )}
-        {breaksTaken > 0 && (
-          <span style={{ color: "var(--color-ink-muted)", fontSize: "var(--text-sm)" }}>
-            استراحت چشم ثبت‌شده در این جلسه: {fa(breaksTaken)} بار
-          </span>
-        )}
-        {posture.state === "paused" && (
-          <p style={{ color: "var(--color-ink-muted)", fontSize: "var(--text-sm)" }}>
-            زمان توقف نه در امتیاز وضعیت و نه در سهمیه ماهانه محاسبه می‌شود.
-          </p>
-        )}
-        {backgroundDelayed && (
-          <p style={{ color: "var(--color-warn)", fontSize: "var(--text-sm)" }}>
-            نظارت در پس‌زمینه ممکن است با تأخیر انجام شود؛ برای دقت بیشتر این تب را باز نگه دارید.
-          </p>
-        )}
-        {notifyPerm === "denied" && (
-          <p style={{ color: "var(--color-warn)", fontSize: "var(--text-sm)" }}>
-            اعلان‌های مرورگر برای این سایت مسدود است؛ وقتی در تب یا برنامه دیگری هستید هشدارها را
-            نمی‌بینید. می‌توانید از تنظیمات سایت در مرورگر اجازه اعلان را بدهید.
-          </p>
-        )}
-        <div className="row">
-          {notifyPerm === "default" && (
-            <button className="btn" onClick={onEnableNotify}>
-              فعال‌سازی اعلان‌ها
-            </button>
-          )}
-          <button className="btn" onClick={onToggleSound} aria-pressed={soundOn}>
-            صدای هشدار: {soundOn ? "روشن" : "خاموش"}
+    <div className="row wrap spread session-controls">
+      <div className="row wrap">
+        <button className="switch" role="switch" aria-checked={soundOn} onClick={onToggleSound}>
+          <span className="switch-track" aria-hidden />
+          صدای هشدار
+        </button>
+        {notifyPerm === "granted" && <span className="chip chip-ok">اعلان: روشن</span>}
+        {notifyPerm === "denied" && <span className="chip">اعلان: بسته</span>}
+        {notifyPerm === "default" && (
+          <button className="btn btn-sm" onClick={onEnableNotify} title="برای هشدار وقتی تو یه تب دیگه‌ای">
+            روشن کردن اعلان‌ها
           </button>
-          <button className="btn btn-primary" onClick={onEnd}>
-            پایان جلسه
-          </button>
-        </div>
+        )}
       </div>
-
-      <EyeBreakReminder due={breakDue} onDismiss={onBreakDismiss} onSnooze={onBreakSnooze} />
-
-      <div className="card stack">
-        <h2>هشدارهای این جلسه ({fa(alerts.length)})</h2>
-        <FeedbackList alerts={alerts} onVerdict={onVerdict} />
-      </div>
-    </section>
+      <button className="btn btn-ghost" onClick={onEnd}>
+        پایان جلسه
+      </button>
+    </div>
   );
 }

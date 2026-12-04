@@ -1,0 +1,79 @@
+.owl {
+  --owl-body: #2b3b7d;
+  --owl-wing: #1e2a5e;
+  --owl-belly: #35488f;
+  --owl-face: #3a4f9c;
+  --owl-bone: #e9dfc9;
+  --owl-socket: #0a0f24;
+  flex: none;
+  overflow: visible;
+}
+
+.owl-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.owl[data-mood="watch"] .owl-eyes {
+  animation: owl-blink 7s infinite;
+}
+
+.owl-pupil {
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+/* the world breathes: a living watcher, never a performer */
+.owl[data-mood="watch"] .owl-body,
+.owl[data-mood="sleep"] .owl-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: owl-breathe 5.5s ease-in-out infinite;
+}
+.owl[data-mood="alert"] .owl-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: owl-lift var(--dur) var(--ease-out);
+}
+.owl[data-mood="happy"] .owl-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: owl-settle var(--dur-slow) var(--ease-out);
+}
+.owl-wings-up {
+  animation: owl-wings var(--dur) var(--ease-out);
+}
+
+@keyframes owl-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes owl-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.018, 0.986);
+  }
+}
+@keyframes owl-lift {
+  from {
+    transform: translateY(4px);
+  }
+}
+@keyframes owl-settle {
+  40% {
+    transform: scale(1.04, 0.96);
+  }
+}
+@keyframes owl-wings {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}

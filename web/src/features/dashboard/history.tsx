@@ -1,12 +1,29 @@
 import { useEffect, useState } from "react";
-import { api, type Alert, type Session } from "../../lib/api";
+import { Link } from "react-router-dom";
+import { api, type Alert, type AlertVerdict, type Session, type SessionStatus } from "../../lib/api";
 import { toPersianError } from "../../lib/errors";
 import { CATEGORY_FA } from "../../lib/messages";
 import { fa, faDuration } from "../../design/persian";
+import { CategoryGlyph } from "../../design/glyphs";
+import { OwlGuide } from "../../design/guide";
+import { PanelError } from "./panel-state";
 
-/** Session history (T038 / US4): summaries list with per-alert drill-in. */
+const STATUS_FA: Record<SessionStatus, string> = {
+  COMPLETED: "تموم شد",
+  QUOTA_EXHAUSTED: "وقت پایش ماه تموم شد",
+  ACTIVE: "هنوز در جریانه",
+};
+
+// same words as the alert card's buttons
+const VERDICT_FA: Record<AlertVerdict, string> = {
+  UNCONFIRMED: "بی‌جواب",
+  REAL: "درست بود",
+  FALSE: "اشتباه بود",
+};
+
+/** Session history (T038 / US4): summaries list; a row opens its alerts right under it. */
 export function HistoryList() {
-  const [sessions, setSessions] = useState<Session[]>([]);
+  const [sessions, setSessions] = useState<Session[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [detail, setDetail] = useState<{ session: Session; alerts: Alert[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -14,7 +31,7 @@ export function HistoryList() {
   async function load(cursor?: string) {
     try {
       const res = await api.listSessions(cursor);
-      setSessions((prev) => (cursor ? [...prev, ...res.items] : res.items));
+      setSessions((prev) => (cursor && prev ? [...prev, ...res.items] : res.items));
       setNextCursor(res.nextCursor);
     } catch (err) {
       setError(toPersianError(err));
@@ -34,66 +51,76 @@ export function HistoryList() {
   }
 
   return (
-    <section className="stack">
-      <h2>تاریخچه جلسات</h2>
-      {error && <p className="field-error">{error}</p>}
-      {sessions.length === 0 && !error && <p>هنوز جلسه‌ای ثبت نشده است.</p>}
-      <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-        {sessions.map((s) => (
-          <li key={s.id}>
-            <button
-              className="card row"
-              style={{ width: "100%", justifyContent: "space-between", cursor: "pointer", textAlign: "start" }}
-              onClick={() => void openDetail(s.id)}
-            >
-              <span>{new Date(s.startedAt).toLocaleString("fa-IR")}</span>
-              <span>{faDuration(s.durationSec)}</span>
-              <span>{fa(s.alertCount)} هشدار</span>
-              <span>امتیاز وضعیت: {fa(Math.round(s.postureScore))}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {nextCursor && (
-        <button className="btn" onClick={() => void load(nextCursor ?? undefined)}>
-          نمایش موارد بیشتر
-        </button>
+    <section className="card dash-card" aria-labelledby="history-title">
+      <h2 id="history-title">جلسه‌هات</h2>
+      {error && <PanelError message={error} />}
+      {sessions === null && !error && (
+        <p className="small muted">
+          <span className="spinner" aria-hidden /> یه لحظه…
+        </p>
       )}
-
-      {detail && (
-        <section className="card stack">
-          <h3>جزئیات جلسه — {new Date(detail.session.startedAt).toLocaleString("fa-IR")}</h3>
-          <p>
-            وضعیت:{" "}
-            {detail.session.status === "COMPLETED"
-              ? "تکمیل‌شده"
-              : detail.session.status === "QUOTA_EXHAUSTED"
-                ? "سهمیه تمام شده"
-                : "در حال اجرا"}{" "}
-            — امتیاز وضعیت: {fa(Math.round(detail.session.postureScore))}
-          </p>
-          {detail.alerts.length === 0 && <p>این جلسه هشداری نداشت.</p>}
-          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {detail.alerts.map((a) => (
-              <li key={a.id} className="stack" style={{ gap: "var(--space-1)" }}>
-                <strong>
-                  {CATEGORY_FA[a.category]} — {new Date(a.occurredAt).toLocaleTimeString("fa-IR")}
-                </strong>
-                <span style={{ color: "var(--color-ink-muted)", fontSize: "var(--text-sm)" }}>
-                  وضعیت ثبت‌شده: {fa(a.landmarksSnapshot.length)} نقطه اسکلتی —{" "}
-                  {a.verdict === "UNCONFIRMED"
-                    ? "تأیید نشده"
-                    : a.verdict === "REAL"
-                      ? "واقعی"
-                      : "اشتباه"}
-                </span>
+      {sessions?.length === 0 && !error && (
+        <OwlGuide
+          mood="sleep"
+          say="empty"
+          size={56}
+          actions={
+            <Link to="/monitor" className="btn btn-primary">
+              اولین جلسه رو شروع کن
+            </Link>
+          }
+        >
+          <p>هنوز جلسه‌ای نداشتی. هر جلسه‌ای که تموم کنی اینجا میاد.</p>
+        </OwlGuide>
+      )}
+      {sessions && sessions.length > 0 && (
+        <ul className="history-list">
+          {sessions.map((s) => {
+            const open = detail?.session.id === s.id;
+            return (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  className="history-row"
+                  aria-expanded={open}
+                  onClick={() => (open ? setDetail(null) : void openDetail(s.id))}
+                >
+                  <span>{new Date(s.startedAt).toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short" })}</span>
+                  <span>{faDuration(s.durationSec)}</span>
+                  <span>{fa(s.alertCount)} هشدار</span>
+                  <span>امتیاز {fa(Math.round(s.postureScore))}</span>
+                </button>
+                {open && detail && (
+                  <div className="history-detail">
+                    <p className="small muted">{STATUS_FA[detail.session.status]}</p>
+                    {detail.alerts.length === 0 ? (
+                      <p className="small">این جلسه هشداری نداشت.</p>
+                    ) : (
+                      <ul className="alert-list">
+                        {detail.alerts.map((a) => (
+                          <li key={a.id}>
+                            <CategoryGlyph category={a.category} size={18} />
+                            <strong>{CATEGORY_FA[a.category]}</strong>
+                            <span className="small muted">
+                              {new Date(a.occurredAt).toLocaleTimeString("fa-IR", { timeStyle: "short" })}
+                            </span>
+                            <span className="xs muted">{fa(a.landmarksSnapshot.length)} نقطه‌ی بدن ذخیره شد</span>
+                            <span className="alert-verdict">{VERDICT_FA[a.verdict]}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </li>
-            ))}
-          </ul>
-          <button className="btn" onClick={() => setDetail(null)}>
-            بستن
-          </button>
-        </section>
+            );
+          })}
+        </ul>
+      )}
+      {nextCursor && (
+        <button type="button" className="btn" onClick={() => void load(nextCursor)}>
+          جلسه‌های قبلی
+        </button>
       )}
     </section>
   );

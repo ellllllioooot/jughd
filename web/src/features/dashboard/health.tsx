@@ -2,21 +2,23 @@ import { useEffect, useState } from "react";
 import { api, type HealthSummary, type HealthTotals } from "../../lib/api";
 import { toPersianError } from "../../lib/errors";
 import { fa, faDuration } from "../../design/persian";
-import { TrendChart } from "./insights";
+import { TrendChart, useChartWidth } from "./insights";
+import { PanelError, PanelLoading } from "./panel-state";
 
 /* Health dashboard (spec 002 §2.5), from the per-minute numbers of the last 28 days.
    dataviz: KPIs as stat tiles; one series per chart, no legend; one axis; hover tooltip
    and a table view on every chart; text in text tokens, marks in --color-chart-1. */
 
-const pct = (v: number | null) => (v === null ? "—" : `${fa(Math.round(v * 100))}٪`);
+const NONE = "هنوز نه";
+const pct = (v: number | null) => (v === null ? NONE : `${fa(Math.round(v * 100))}٪`);
 
 const KPIS: { label: string; show: (t: HealthTotals) => string }[] = [
   { label: "زمان پایش", show: (t) => faDuration(t.monitoredSec) },
   { label: "سهم وضعیت خوب", show: (t) => pct(t.goodShare) },
-  { label: "پلک‌زدن در دقیقه", show: (t) => (t.blinkRate === null ? "—" : fa(Math.round(t.blinkRate))) },
+  { label: "پلک‌زدن در دقیقه", show: (t) => (t.blinkRate === null ? NONE : fa(Math.round(t.blinkRate))) },
   {
     label: "فاصله چشم تا صفحه",
-    show: (t) => (t.distanceCm === null ? "—" : `${fa(Math.round(t.distanceCm))} سانتی‌متر`),
+    show: (t) => (t.distanceCm === null ? NONE : `${fa(Math.round(t.distanceCm))} سانتی‌متر`),
   },
   { label: "استراحت چشم", show: (t) => `${fa(t.eyeBreaks)} بار` },
 ];
@@ -25,46 +27,46 @@ const KPIS: { label: string; show: (t: HealthTotals) => string }[] = [
 const WEEKDAY_FA = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"];
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
 
-const muted = { color: "var(--color-ink-muted)", fontSize: "var(--text-sm)" } as const;
-
 function Tile({ value, label, sub }: { value: string; label: string; sub: string }) {
   return (
-    <div>
-      <div style={{ fontSize: "var(--text-2xl)", fontWeight: 700, lineHeight: 1.3 }}>{value}</div>
-      <div style={{ color: "var(--color-ink-muted)" }}>{label}</div>
-      <div style={muted}>{sub}</div>
+    <div className="kpi">
+      <div className="kpi-value">{value}</div>
+      <div className="kpi-label">{label}</div>
+      <div className="kpi-sub">{sub}</div>
     </div>
   );
 }
 
 /* ---- good-posture share per hour or weekday: columns, RTL (first slot on the right) ---- */
 
-const W = 640;
 const H = 200;
-const PLOT = { top: 12, bottom: H - 28, left: 8, right: W - 44 };
+const PLOT = { top: 12, bottom: H - 28, left: 8 };
 const yAt = (share: number) => PLOT.top + (1 - share) * (PLOT.bottom - PLOT.top);
 
 interface Column {
   key: number;
   name: string;
   axis: string | null; // axis label; null leaves the slot unlabeled
+  short?: string; // axis label when slots are too narrow for the full one
   t: HealthTotals | undefined;
 }
 
 function ColumnChart({ columns, label }: { columns: Column[]; label: string }) {
   const [hover, setHover] = useState<number | null>(null);
-  const slot = (PLOT.right - PLOT.left) / columns.length;
+  const [ref, W] = useChartWidth();
+  const right = W - 44;
+  const slot = (right - PLOT.left) / columns.length;
   const bw = Math.min(24, slot - 4);
-  const cx = (i: number) => PLOT.right - slot * (i + 0.5);
+  const cx = (i: number) => right - slot * (i + 0.5);
   const hov = hover === null ? null : columns[hover];
 
   return (
-    <div style={{ position: "relative" }} onMouseLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block", direction: "ltr" }} role="img" aria-label={label}>
+    <div ref={ref} className="chart" onMouseLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label={label}>
         {[0, 0.25, 0.5, 0.75, 1].map((v) => (
           <g key={v}>
-            <line x1={PLOT.left} x2={PLOT.right} y1={yAt(v)} y2={yAt(v)} stroke="var(--color-border)" strokeWidth={1} />
-            <text x={PLOT.right + 8} y={yAt(v)} fill="var(--color-ink-muted)" fontSize={11} dominantBaseline="middle">
+            <line x1={PLOT.left} x2={right} y1={yAt(v)} y2={yAt(v)} stroke="var(--color-border)" strokeWidth={1} />
+            <text x={right + 8} y={yAt(v)} fill="var(--color-ink-muted)" fontSize={11} dominantBaseline="middle">
               {fa(v * 100)}٪
             </text>
           </g>
@@ -86,7 +88,7 @@ function ColumnChart({ columns, label }: { columns: Column[]; label: string }) {
               )}
               {c.axis !== null && (
                 <text x={cx(i)} y={H - 10} fill="var(--color-ink-muted)" fontSize={11} textAnchor="middle">
-                  {c.axis}
+                  {slot < 48 && c.short ? c.short : c.axis}
                 </text>
               )}
               {/* hit target: the whole slot, bigger than the mark */}
@@ -104,33 +106,19 @@ function ColumnChart({ columns, label }: { columns: Column[]; label: string }) {
       </svg>
 
       {hov && hover !== null && (
-        <div
-          style={{
-            position: "absolute",
-            left: `${(cx(hover) / W) * 100}%`,
-            top: 4,
-            transform: "translateX(-50%)",
-            background: "var(--color-surface-2)",
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-sm)",
-            padding: "var(--space-1) var(--space-2)",
-            fontSize: "var(--text-xs)",
-            whiteSpace: "nowrap",
-            pointerEvents: "none",
-          }}
-        >
-          {hov.t ? `${hov.name} — وضعیت خوب ${pct(hov.t.goodShare)} از ${faDuration(hov.t.monitoredSec)}` : `${hov.name} — بدون داده`}
+        <div className="chart-tip" style={{ left: `${(cx(hover) / W) * 100}%` }}>
+          {hov.t ? `${hov.name}: وضعیت خوب ${pct(hov.t.goodShare)} از ${faDuration(hov.t.monitoredSec)}` : `${hov.name}: داده‌ای نیست`}
         </div>
       )}
 
-      <details style={{ marginTop: "var(--space-3)" }}>
-        <summary style={{ cursor: "pointer", color: "var(--color-ink-muted)" }}>نمایش جدول داده‌ها</summary>
-        <table style={{ width: "100%", marginTop: "var(--space-2)", fontSize: "var(--text-sm)" }}>
+      <details className="chart-table">
+        <summary>جدول عددها</summary>
+        <table>
           <thead>
             <tr>
-              <th style={{ textAlign: "start" }}>زمان</th>
-              <th style={{ textAlign: "start" }}>سهم وضعیت خوب</th>
-              <th style={{ textAlign: "start" }}>زمان پایش</th>
+              <th>زمان</th>
+              <th>سهم وضعیت خوب</th>
+              <th>زمان پایش</th>
             </tr>
           </thead>
           <tbody>
@@ -169,7 +157,7 @@ function DailyTrend({
   empty: string;
 }) {
   const data = points.filter((p): p is { date: string; value: number } => p.value !== null);
-  if (data.length === 0) return <p style={muted}>{empty}</p>;
+  if (data.length === 0) return <p className="small muted">{empty}</p>;
   return (
     <TrendChart data={data} label={label} column={column} unit={unit} max={niceMax(data.map((d) => d.value), floor)} />
   );
@@ -190,13 +178,13 @@ export function HealthPanel() {
     };
   }, []);
 
-  if (error) return <p style={{ color: "var(--color-danger)" }}>{error}</p>;
-  if (!h) return <p>در حال بارگذاری…</p>;
+  if (error) return <PanelError message={error} />;
+  if (!h) return <PanelLoading />;
   if (h.days.length === 0) {
     return (
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>سلامت چشم و وضعیت</h2>
-        <p>هنوز دقیقه‌ای پایش نشده است؛ پس از اولین جلسه، الگوهای شما اینجا نمایش داده می‌شود.</p>
+      <section className="card dash-card">
+        <h2>چشم‌ها و نشستن</h2>
+        <p className="small muted">هنوز دقیقه‌ای پایش نشده. بعد از اولین جلسه، الگوهات اینجا میاد.</p>
       </section>
     );
   }
@@ -208,32 +196,32 @@ export function HealthPanel() {
 
   return (
     <div className="stack">
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>این هفته در برابر هفته قبل</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-6)" }}>
+      <section className="card dash-card">
+        <h2>این هفته و هفته‌ی قبل</h2>
+        <div className="kpis">
           {KPIS.map((k) => (
-            <Tile key={k.label} value={k.show(current)} label={k.label} sub={`هفته قبل: ${k.show(previous)}`} />
+            <Tile key={k.label} value={k.show(current)} label={k.label} sub={`هفته‌ی قبل: ${k.show(previous)}`} />
           ))}
           <Tile
-            value={fs.medianMin === null ? "—" : `${fa(fs.medianMin)} دقیقه`}
-            label="زمان تا اولین وضعیت نامناسب (میانه)"
+            value={fs.medianMin === null ? NONE : `${fa(fs.medianMin)} دقیقه`}
+            label="تا اولین کج‌نشستن (میانه)"
             sub={
               fs.sessions === 0
-                ? "هنوز جلسه‌ای ثبت نشده است"
-                : `در ${fa(fs.withSlouch)} جلسه از ${fa(fs.sessions)} جلسهٔ ۲۸ روز اخیر`
+                ? "هنوز جلسه‌ای نداشتی"
+                : `توی ${fa(fs.withSlouch)} تا از ${fa(fs.sessions)} جلسه‌ی ${fa(28)} روز اخیر`
             }
           />
         </div>
-        <p style={muted}>
-          «این هفته» یعنی ۷ روز اخیر. استراحت چشم وقتی ثبت می‌شود که دست‌کم ۲۰ ثانیه از صفحه دور نگاه کنید یا از
-          پشت میز بلند شوید.
+        <p className="small muted">
+          «این هفته» یعنی {fa(7)} روز اخیر. استراحت چشم وقتی ثبت می‌شه که دست‌کم {fa(20)} ثانیه از صفحه دور نگاه کنی
+          یا از پشت میز بلند شی.
         </p>
       </section>
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>وضعیت خوب در ساعت‌های روز</h2>
+      <section className="card dash-card">
+        <h2>وضعیت خوب در ساعت‌های روز</h2>
         <ColumnChart
-          label="سهم وضعیت خوب در هر ساعت روز، ۲۸ روز اخیر"
+          label={`سهم وضعیت خوب در هر ساعت روز، ${fa(28)} روز اخیر`}
           columns={Array.from({ length: 24 }, (_, hr) => ({
             key: hr,
             name: `ساعت ${fa(hr)}`,
@@ -243,35 +231,41 @@ export function HealthPanel() {
         />
       </section>
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>وضعیت خوب در روزهای هفته</h2>
+      <section className="card dash-card">
+        <h2>وضعیت خوب در روزهای هفته</h2>
         <ColumnChart
-          label="سهم وضعیت خوب در هر روز هفته، ۲۸ روز اخیر"
-          columns={WEEK_ORDER.map((d) => ({ key: d, name: WEEKDAY_FA[d], axis: WEEKDAY_FA[d], t: byDay.get(d) }))}
+          label={`سهم وضعیت خوب در هر روز هفته، ${fa(28)} روز اخیر`}
+          columns={WEEK_ORDER.map((d) => ({
+            key: d,
+            name: WEEKDAY_FA[d],
+            axis: WEEKDAY_FA[d],
+            short: WEEKDAY_FA[d][0], // ش ی د س چ پ ج, as Persian calendars abbreviate
+            t: byDay.get(d),
+          }))}
         />
       </section>
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>پلک‌زدن در دقیقه</h2>
+      <section className="card dash-card">
+        <h2>پلک‌زدن در دقیقه</h2>
         <DailyTrend
           points={h.days.map((d) => ({ date: d.date, value: d.blinkRate }))}
           label="روند پلک‌زدن در دقیقه، ۲۸ روز اخیر"
           column="پلک‌زدن در دقیقه"
           unit=" بار"
           floor={20}
-          empty="پلک‌زدن فقط با مدل چهره و سرعت پردازش کافی شمرده می‌شود؛ هنوز داده‌ای نیست."
+          empty="پلک‌ها فقط وقتی شمرده می‌شن که مدل چهره روشن باشه و پردازش به اندازه‌ی کافی سریع باشه. هنوز داده‌ای نیست."
         />
       </section>
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>فاصله چشم تا صفحه</h2>
+      <section className="card dash-card">
+        <h2>فاصله چشم تا صفحه</h2>
         <DailyTrend
           points={h.days.map((d) => ({ date: d.date, value: d.distanceCm }))}
           label="روند فاصله چشم تا صفحه، ۲۸ روز اخیر"
           column="فاصله (سانتی‌متر)"
           unit=" سانتی‌متر"
           floor={80}
-          empty="فاصله فقط با مدل چهره اندازه‌گیری می‌شود؛ هنوز داده‌ای نیست."
+          empty="فاصله فقط با مدل چهره اندازه گرفته می‌شه. هنوز داده‌ای نیست."
         />
       </section>
     </div>

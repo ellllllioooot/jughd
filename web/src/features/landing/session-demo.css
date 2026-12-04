@@ -1,0 +1,275 @@
+/* Landing demo: a miniature of the monitor page inside a stageshow stage.
+   Scoped under .sd (the stage's outer box); kit CSS sits in @layer stageshow, so these win.
+   Wide: the window runs off the bottom edge. Compact (phones): camera on top, the owl and its card below. */
+
+.session-demo {
+  margin: 0;
+}
+
+.sd .ss-stage {
+  overflow: hidden; /* the window runs off the bottom edge */
+  font-family: var(--font-sans);
+}
+
+.sd .sd-window {
+  position: absolute;
+  top: 36px;
+  left: 32px;
+  right: 32px;
+  height: 520px;
+}
+
+.sd .sd-body-grid {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  color: var(--color-ink);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: start;
+}
+
+.sd .sd-rail,
+.sd .sd-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* ---- owl + its line ---- */
+.sd .sd-guide {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.sd .sd-guide > svg {
+  flex: none;
+}
+.sd .sd-say {
+  margin: 0 0 10px;
+  padding: 6px 12px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  border-end-start-radius: 4px; /* the corner pointing at the owl */
+  font-size: 13px;
+  animation: rise 280ms var(--ease-out);
+}
+
+/* ---- deck ---- */
+.sd .sd-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sd .sd-deck-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+}
+.sd .sd-deck-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+.sd .sd-pill {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-3);
+  color: var(--color-ink-muted);
+  font-size: 11px;
+}
+
+.sd .sd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  transition:
+    transform 360ms var(--ease-out),
+    opacity 360ms var(--ease-out);
+}
+/* same exit as the real deck: a "yes" card leaves to the left */
+.sd .sd-card[data-leaving] {
+  transform: translate(-30%, -10px) rotate(-5deg);
+  opacity: 0;
+}
+.sd .sd-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sd .sd-chip-alert,
+.sd .sd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+}
+/* the named alert: the one amber surface outside the owl's eyes */
+.sd .sd-chip-alert,
+.sd .sd-badge-alert {
+  background: var(--color-amber);
+  color: var(--color-on-amber);
+  font-weight: 700;
+}
+.sd .sd-cue {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.75;
+}
+.sd .sd-actions {
+  display: flex;
+  gap: 8px;
+}
+.sd .sd-btn {
+  display: inline-grid;
+  place-items: center;
+  min-height: 30px;
+  padding-inline: 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 160ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+.sd .sd-btn-yes {
+  background: var(--color-teal);
+  border-color: var(--color-teal);
+  color: var(--color-on-teal);
+}
+.sd .sd-btn-yes[data-hover] {
+  background: var(--color-teal-ink);
+}
+.sd .sd-btn-yes[data-pressed] {
+  transform: scale(0.95);
+}
+
+.sd .sd-tally {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--color-border);
+  color: var(--color-ink-muted);
+  font-size: 12px;
+}
+.sd .sd-tally > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-teal);
+}
+
+/* ---- camera panel ---- */
+.sd .sd-cam {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-bg);
+}
+.sd .sd-figure {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sd .sd-body {
+  fill: var(--color-surface-3);
+}
+.sd .sd-bone {
+  stroke: var(--color-teal);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke 300ms var(--ease-out);
+}
+.sd .sd-figure[data-named] .sd-bone {
+  stroke: var(--color-amber);
+}
+.sd .sd-joint {
+  fill: var(--color-ink);
+  opacity: 0.9;
+}
+.sd .sd-badge {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  min-height: 28px;
+  background: var(--color-teal-deep);
+  color: var(--color-ink);
+}
+
+/* ---- live numbers ---- */
+.sd .sd-strip {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+.sd .sd-strip > div {
+  flex: 1;
+  min-width: 0;
+}
+.sd .sd-strip dt {
+  color: var(--color-ink-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sd .sd-strip dd {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+/* ---- compact: a tighter crop, camera first ---- */
+.sd .ss-stage[data-layout="compact"] .sd-window {
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  height: 580px;
+}
+.sd .ss-stage[data-layout="compact"] .sd-body-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+}
+.sd .ss-stage[data-layout="compact"] .sd-main {
+  order: -1;
+}
+.sd .ss-stage[data-layout="compact"] .sd-cam {
+  aspect-ratio: auto;
+  height: 190px;
+}
+.sd .ss-stage[data-layout="compact"] .sd-strip {
+  display: none;
+}
+.sd .ss-stage[data-layout="compact"] .sd-guide > svg {
+  width: 44px;
+  height: 44px;
+}
+
+/* ---- caption under the stage ---- */
+.session-demo-cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-start: var(--space-3);
+}
+.session-demo-cap > .btn {
+  margin-inline-start: auto;
+}

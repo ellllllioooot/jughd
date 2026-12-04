@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type DashboardSummary } from "../../lib/api";
 import { toPersianError } from "../../lib/errors";
 import {
@@ -9,21 +9,26 @@ import {
   type ContentRecord,
 } from "../../content";
 import { fa } from "../../design/persian";
+import { PanelError, PanelLoading } from "./panel-state";
+import "./dashboard.css";
 
 /* ---- trend chart (dataviz: single series, no legend; hover crosshair+tooltip;
    RTL time flows right→left; text in text tokens, marks in --color-chart-1) ---- */
 
-const W = 640;
 const H = 220;
-const PLOT = { top: 12, bottom: H - 32, left: 8, right: W - 48 };
 
-function xAt(i: number, n: number): number {
-  if (n === 1) return (PLOT.left + PLOT.right) / 2;
-  return PLOT.right - (i / (n - 1)) * (PLOT.right - PLOT.left);
-}
-
-function yAt(value: number, max: number): number {
-  return PLOT.top + (1 - value / max) * (PLOT.bottom - PLOT.top);
+/** The chart's drawn width in CSS px. Drawing the viewBox at that width keeps 11px labels 11px on a phone. */
+export function useChartWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(640);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
 }
 
 export function faDate(date: string): string {
@@ -49,29 +54,34 @@ export function TrendChart({
   unit?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
+  const [ref, W] = useChartWidth();
   const n = data.length;
+  const PLOT = { top: 12, bottom: H - 32, left: 8, right: W - 48 };
+  const xAt = (i: number) =>
+    n === 1 ? (PLOT.left + PLOT.right) / 2 : PLOT.right - (i / (n - 1)) * (PLOT.right - PLOT.left);
+  const yAt = (v: number) => PLOT.top + (1 - v / max) * (PLOT.bottom - PLOT.top);
 
   const ticks = n <= 4 ? data.map((_, i) => i) : [0, Math.round((n - 1) / 3), Math.round((2 * (n - 1) / 3)), n - 1];
   const direct = n <= 2 ? data.map((_, i) => i) : [0, n - 1];
 
   return (
     <div
-      style={{ position: "relative" }}
+      ref={ref}
+      className="chart"
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         const vbX = ((e.clientX - rect.left) / rect.width) * W;
         let best = 0;
         for (let i = 1; i < n; i++) {
-          if (Math.abs(xAt(i, n) - vbX) < Math.abs(xAt(best, n) - vbX)) best = i;
+          if (Math.abs(xAt(i) - vbX) < Math.abs(xAt(best) - vbX)) best = i;
         }
         setHover(best);
       }}
       onMouseLeave={() => setHover(null)}
     >
-      {/* ltr: text-anchor follows the page's rtl direction otherwise, flipping start/end */}
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        style={{ width: "100%", height: "auto", display: "block", direction: "ltr" }}
+        className="chart-svg"
         role="img"
         aria-label={label}
       >
@@ -80,14 +90,14 @@ export function TrendChart({
             <line
               x1={PLOT.left}
               x2={PLOT.right}
-              y1={yAt(v, max)}
-              y2={yAt(v, max)}
+              y1={yAt(v)}
+              y2={yAt(v)}
               stroke="var(--color-border)"
               strokeWidth={1}
             />
             <text
               x={PLOT.right + 8}
-              y={yAt(v, max)}
+              y={yAt(v)}
               fill="var(--color-ink-muted)"
               fontSize={11}
               dominantBaseline="middle"
@@ -100,7 +110,7 @@ export function TrendChart({
         {ticks.map((i) => (
           <text
             key={i}
-            x={xAt(i, n)}
+            x={xAt(i)}
             y={H - 10}
             fill="var(--color-ink-muted)"
             fontSize={11}
@@ -111,7 +121,7 @@ export function TrendChart({
         ))}
 
         <polyline
-          points={data.map((d, i) => `${xAt(i, n)},${yAt(d.value, max)}`).join(" ")}
+          points={data.map((d, i) => `${xAt(i)},${yAt(d.value)}`).join(" ")}
           fill="none"
           stroke="var(--color-chart-1)"
           strokeWidth={2}
@@ -122,11 +132,11 @@ export function TrendChart({
         {direct.map((i) => (
           <text
             key={`l${i}`}
-            x={xAt(i, n)}
-            y={yAt(data[i].value, max) - 10}
+            x={xAt(i)}
+            y={yAt(data[i].value) - 10}
             fill="var(--color-ink)"
             fontSize={11}
-            textAnchor={xAt(i, n) > W / 2 ? "end" : "start"}
+            textAnchor={xAt(i) > W / 2 ? "end" : "start"}
           >
             {fa(Math.round(data[i].value))}
           </text>
@@ -135,8 +145,8 @@ export function TrendChart({
         {hover !== null && (
           <g>
             <line
-              x1={xAt(hover, n)}
-              x2={xAt(hover, n)}
+              x1={xAt(hover)}
+              x2={xAt(hover)}
               y1={PLOT.top}
               y2={PLOT.bottom}
               stroke="var(--color-ink-muted)"
@@ -144,8 +154,8 @@ export function TrendChart({
               strokeDasharray="3 3"
             />
             <circle
-              cx={xAt(hover, n)}
-              cy={yAt(data[hover].value, max)}
+              cx={xAt(hover)}
+              cy={yAt(data[hover].value)}
               r={5}
               fill="var(--color-chart-1)"
               stroke="var(--color-surface)"
@@ -156,35 +166,19 @@ export function TrendChart({
       </svg>
 
       {hover !== null && (
-        <div
-          style={{
-            position: "absolute",
-            left: `${(xAt(hover, n) / W) * 100}%`,
-            top: 4,
-            transform: "translateX(-50%)",
-            background: "var(--color-surface-2)",
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-sm)",
-            padding: "var(--space-1) var(--space-2)",
-            fontSize: "var(--text-xs)",
-            whiteSpace: "nowrap",
-            pointerEvents: "none",
-          }}
-        >
-          {faDate(data[hover].date)} — {fa(Math.round(data[hover].value))}
+        <div className="chart-tip" style={{ left: `${(xAt(hover) / W) * 100}%` }}>
+          {faDate(data[hover].date)}: {fa(Math.round(data[hover].value))}
           {unit}
         </div>
       )}
 
-      <details style={{ marginTop: "var(--space-3)" }}>
-        <summary style={{ cursor: "pointer", color: "var(--color-ink-muted)" }}>
-          نمایش جدول داده‌ها
-        </summary>
-        <table style={{ width: "100%", marginTop: "var(--space-2)", fontSize: "var(--text-sm)" }}>
+      <details className="chart-table">
+        <summary>جدول عددها</summary>
+        <table>
           <thead>
             <tr>
-              <th style={{ textAlign: "start" }}>تاریخ</th>
-              <th style={{ textAlign: "start" }}>{column}</th>
+              <th>تاریخ</th>
+              <th>{column}</th>
             </tr>
           </thead>
           <tbody>
@@ -214,15 +208,15 @@ function AccuracyTile({
   rate: number | null;
 }) {
   return (
-    <div>
-      <div style={{ fontSize: "var(--text-3xl)", fontWeight: 700, lineHeight: 1.2 }}>
-        {rate === null ? "—" : `${fa(Math.round(rate * 100))}٪`}
+    <div className="kpi">
+      <div className="kpi-value" data-size="lg">
+        {rate === null ? "هنوز نه" : `${fa(Math.round(rate * 100))}٪`}
       </div>
-      <div style={{ color: "var(--color-ink-muted)" }}>دقت طبقه‌بندی هشدارها</div>
-      <div style={{ color: "var(--color-ink-muted)", fontSize: "var(--text-sm)" }}>
+      <div className="kpi-label">دقت هشدارها</div>
+      <div className="kpi-sub">
         {confirmed === 0
-          ? "هنوز هشدار تأییدشده‌ای ثبت نشده است"
-          : `از ${fa(confirmed)} هشدار تأییدشده، ${fa(real)} مورد واقعی بود`}
+          ? "هنوز به هیچ هشداری جواب ندادی. با هر جواب این عدد دقیق‌تر می‌شه."
+          : `از ${fa(confirmed)} هشداری که جواب دادی، ${fa(real)} تا درست بود.`}
       </div>
     </div>
   );
@@ -230,13 +224,13 @@ function AccuracyTile({
 
 export function ContentList({ records }: { records: ContentRecord[] }) {
   return (
-    <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+    <ul className="content-list">
       {records.map((r) => (
         <li key={r.id}>
           <strong>{r.title_fa}</strong>
-          <p style={{ margin: 0 }}>{r.body_fa}</p>
-          <p style={{ margin: 0, color: "var(--color-ink-muted)", fontSize: "var(--text-xs)" }}>
-            {r.citation.reference} —{" "}
+          <p>{r.body_fa}</p>
+          <p className="content-cite">
+            {r.citation.reference}،{" "}
             <a href={r.citation.url} target="_blank" rel="noreferrer">
               {r.citation.source}
             </a>
@@ -247,9 +241,12 @@ export function ContentList({ records }: { records: ContentRecord[] }) {
   );
 }
 
-export function InsightsPanel() {
+export type AlertMix = Partial<Record<ContentCategory, number>>;
+
+/** Score trend + alert accuracy, and the alert mix that ranks tips and exercises. */
+export function useInsights() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [mix, setMix] = useState<Partial<Record<ContentCategory, number>>>({});
+  const [mix, setMix] = useState<AlertMix>({});
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -259,13 +256,13 @@ export function InsightsPanel() {
         const s = await api.dashboardSummary();
         if (cancelled) return;
         setSummary(s);
-        // alert-category mix for ranking content — derived from recent session
+        // alert-category mix for ranking content, derived from recent session
         // details (contract's summary response has no mix field)
         const details = await Promise.all(
           s.recentSessions.slice(0, 3).map((sess) => api.getSession(sess.id).catch(() => null))
         );
         if (cancelled) return;
-        const counts: Partial<Record<ContentCategory, number>> = {};
+        const counts: AlertMix = {};
         for (const d of details) {
           for (const a of d?.alerts ?? []) {
             counts[a.category] = (counts[a.category] ?? 0) + 1;
@@ -281,35 +278,46 @@ export function InsightsPanel() {
     };
   }, []);
 
-  if (error) return <p style={{ color: "var(--color-danger)" }}>{error}</p>;
-  if (!summary) return <p>در حال بارگذاری…</p>;
+  return { summary, mix, error };
+}
+
+export function InsightsPanel({ summary, error }: { summary: DashboardSummary | null; error: string | null }) {
+  if (error) return <PanelError message={error} />;
+  if (!summary) return <PanelLoading />;
 
   return (
     <div className="stack">
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>روند امتیاز وضعیت</h2>
+      <section className="card dash-card">
+        <h2>روند امتیاز وضعیت</h2>
         {summary.postureScoreTrend.length === 0 ? (
-          <p>هنوز جلسه‌ای ثبت نشده است؛ پس از اولین جلسه، روند اینجا نمایش داده می‌شود.</p>
+          <p className="small muted">هنوز جلسه‌ای نداشتی. بعد از اولین جلسه، روندت اینجا میاد.</p>
         ) : (
           <TrendChart
             data={summary.postureScoreTrend.map((d) => ({ date: d.date, value: d.postureScore }))}
-            label="روند امتیاز وضعیت در ۹۰ روز گذشته"
+            label={`روند امتیاز وضعیت در ${fa(90)} روز گذشته`}
             column="امتیاز وضعیت"
           />
         )}
       </section>
 
-      <section className="card">
+      <section className="card dash-card">
         <AccuracyTile {...summary.alertAccuracy} />
       </section>
+    </div>
+  );
+}
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>نکته‌ها</h2>
+/** Static content, ranked by which alerts came up most; shown in default order until the mix loads. */
+export function AdvicePanel({ mix }: { mix: AlertMix }) {
+  return (
+    <div className="stack">
+      <section className="card dash-card">
+        <h2>نکته‌ها</h2>
         <ContentList records={rankByAlertMix(TIPS, mix)} />
       </section>
 
-      <section className="card stack">
-        <h2 style={{ margin: 0 }}>تمرین‌ها</h2>
+      <section className="card dash-card">
+        <h2>تمرین‌ها</h2>
         <ContentList records={rankByAlertMix(EXERCISES, mix)} />
       </section>
     </div>

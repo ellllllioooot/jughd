@@ -1,0 +1,169 @@
+/* Auth: a night sky, the owl perched on the edge of a sheet that slides up from below.
+   Phone: a real bottom sheet. Wider screens: the sheet floats in the middle of the sky. */
+
+.auth {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+  padding-block-start: var(--space-20);
+}
+
+.auth-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.auth-sky > i {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  opacity: 0.45;
+}
+.auth-sky > i:nth-child(3n) {
+  width: 3px;
+  height: 3px;
+  opacity: 0.7;
+}
+
+.auth-home {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-start: calc(var(--gutter) - var(--space-3));
+  font-weight: 800;
+  font-size: var(--text-lg);
+  color: var(--color-ink);
+}
+
+.auth-perch {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 460px;
+  padding-inline: var(--gutter);
+  margin-block-end: -10px; /* the owl sits on the sheet's edge */
+  animation: rise var(--dur-slow) var(--ease-out) 160ms both;
+}
+.auth-perch > svg {
+  flex: none;
+}
+.auth-say {
+  margin-block-end: var(--space-8);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  border-end-start-radius: 4px; /* the corner that points at the owl */
+  font-size: var(--text-sm);
+  animation: rise var(--dur) var(--ease-out);
+}
+
+.auth-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-block-end: none;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: var(--space-8) var(--gutter) calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
+  animation: sheet-up var(--dur-slow) var(--ease-out) both;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (min-width: 720px) {
+  .auth {
+    justify-content: center;
+    padding-block: var(--space-16);
+  }
+  .auth-sheet {
+    border-block-end: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-8) var(--space-10);
+    animation-name: sheet-rise;
+  }
+  .auth-perch {
+    padding-inline: var(--space-10);
+  }
+}
+@keyframes sheet-rise {
+  from {
+    opacity: 0;
+    transform: translateY(56px);
+  }
+}
+
+/* login / register as one oval switch */
+.auth-tabs {
+  display: flex;
+  padding: 3px;
+  margin-block-end: var(--space-6);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+.auth-tabs > a {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.auth-tabs > a:hover {
+  color: var(--color-ink);
+}
+.auth-tabs > a[aria-current="page"] {
+  background: var(--color-surface-3);
+  color: var(--color-ink);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* password + show/hide; the field is LTR, so the toggle sits on its physical right */
+.pw {
+  position: relative;
+}
+.pw > .input {
+  padding-right: 104px;
+}
+.pw-toggle {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--color-teal-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.pw-toggle:hover {
+  background: var(--color-surface-2);
+}
+
+.auth-note {
+  margin-block-start: var(--space-5);
+  text-align: center;
+}

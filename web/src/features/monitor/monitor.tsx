@@ -5,9 +5,9 @@ import type { EyeStats } from "../../engine/face";
 import type { BreakReason } from "../../engine/breaks";
 import type { AlertEvent, PostureState, TimelineStats } from "../../engine/alert-manager";
 import { EYE, type Category } from "../../engine/thresholds";
-import { api, apiPath, type Session } from "../../lib/api";
+import { api, type Session } from "../../lib/api";
 import { toPersianError } from "../../lib/errors";
-import { CATEGORY_FA } from "../../lib/messages";
+import { ALERT_CUE_FA, CATEGORY_FA } from "../../lib/messages";
 import { EXERCISES, rankByAlertMix } from "../../content";
 import { ContentList } from "../dashboard/insights";
 import {
@@ -26,18 +26,34 @@ import { enqueue, flush, startOutbox, stopOutbox } from "../../lib/outbox";
 import { diagUploader } from "../../lib/diag";
 import { useAuth } from "../auth/auth-context";
 import { fa, faDuration } from "../../design/persian";
-import { CalibrationPanel } from "./calibration";
-import { SessionPanel } from "./session";
+import { OwlGuide } from "../../design/guide";
+import { CategoryGlyph } from "../../design/glyphs";
+import { CalibrationFrame, CalibrationGuide } from "./calibration";
+import { LiveStrip, Ribbon, SessionControls, SessionNotice, StageBadge, clockFa, type Posture } from "./session";
+import { BREAK_COPY, BreakMessage } from "./eye-break";
 import { EyeSummary } from "./eye-summary";
-import type { FeedbackAlert } from "./feedback";
+import { AlertDeck, type FeedbackAlert } from "./feedback";
+import "./monitor.css";
 
 type Phase = "idle" | "calibrating" | "running" | "ended";
+type Verdict = "REAL" | "FALSE";
 
 const CAMERA_ERRORS: Record<string, string> = {
-  NotAllowedError: "دسترسی به دوربین رد شده است. لطفاً اجازه دسترسی را در مرورگر فعال کنید.",
-  NotFoundError: "دوربینی روی این دستگاه پیدا نشد.",
-  NotReadableError: "دوربین در دسترس نیست؛ شاید برنامه دیگری از آن استفاده می‌کند.",
+  NotAllowedError: "اجازه‌ی دوربین رو ندادی. از آیکون قفل کنار آدرس سایت دوربین رو آزاد کن و دوباره امتحان کن.",
+  NotFoundError: "روی این دستگاه دوربینی پیدا نکردم.",
+  NotReadableError: "دوربین دست یه برنامه‌ی دیگه‌ست. اونو ببند و دوباره امتحان کن.",
 };
+
+// skeleton the engine actually measures: ears, nose, shoulders (MediaPipe pose indices)
+const BONES: [number, number][] = [
+  [7, 11],
+  [8, 12],
+  [11, 12],
+  [7, 0],
+  [0, 8],
+];
+
+const THANKS_MS = 4000;
 
 export default function MonitorPage() {
   const { user } = useAuth();
@@ -51,12 +67,10 @@ export default function MonitorPage() {
   const [baselineId, setBaselineId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [calibrating, setCalibrating] = useState(false);
-  const [posture, setPosture] = useState<{ state: PostureState; category: Category | null }>({
-    state: "paused",
-    category: null,
-  });
+  const [posture, setPosture] = useState<Posture>({ state: "paused", category: null });
   const [alerts, setAlerts] = useState<FeedbackAlert[]>([]);
   const [monitoredSec, setMonitoredSec] = useState(0);
+  const [liveScore, setLiveScore] = useState(0);
   const [soundOn, setSoundOn] = useState(soundEnabled);
   const [session, setSession] = useState<Session | null>(null);
   const [quotaWarning, setQuotaWarning] = useState<string | null>(null);
@@ -67,6 +81,7 @@ export default function MonitorPage() {
   const [live, setLive] = useState<LiveReading | null>(null);
   const [breakDue, setBreakDue] = useState<BreakReason | null>(null);
   const [breaksTaken, setBreaksTaken] = useState(0);
+  const [thanks, setThanks] = useState<Verdict | null>(null);
   const [notifyPerm, setNotifyPerm] = useState<NotificationPermission>(() =>
     "Notification" in window ? Notification.permission : "denied"
   );
@@ -74,8 +89,18 @@ export default function MonitorPage() {
   alertsRef.current = alerts;
   const sessionRef = useRef<Session | null>(null);
   sessionRef.current = session;
+  const postureRef = useRef<Posture>(posture);
+  // one posture sample per second of the session, and the sample index of each alert (ribbon)
+  const samplesRef = useRef<PostureState[]>([]);
+  const marksRef = useRef<number[]>([]);
+  const thanksTimer = useRef(0);
 
-  // overlay drawing of detected landmarks (camera preview + landmarks, T024)
+  function updatePosture(p: Posture) {
+    postureRef.current = p;
+    setPosture(p);
+  }
+
+  // landmark overlay on the mirrored preview (T024): teal while fine, amber only during a named deviation
   const drawOverlay = useCallback((landmarks: { x: number; y: number; score: number }[] | null) => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
@@ -87,11 +112,25 @@ export default function MonitorPage() {
     if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!landmarks) return;
-    ctx.fillStyle = "rgba(245, 185, 66, 0.9)";
+    const W = canvas.width;
+    const H = canvas.height;
+    const seen = (i: number) => (landmarks[i]?.score ?? 0) >= 0.5;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.strokeStyle =
+      postureRef.current.state === "deviation" ? "rgba(255, 181, 71, 0.95)" : "rgba(91, 192, 176, 0.9)";
+    for (const [a, b] of BONES) {
+      if (!seen(a) || !seen(b)) continue;
+      ctx.beginPath();
+      ctx.moveTo(landmarks[a].x * W, landmarks[a].y * H);
+      ctx.lineTo(landmarks[b].x * W, landmarks[b].y * H);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(242, 235, 221, 0.9)";
     for (const l of landmarks) {
       if (l.score < 0.5) continue;
       ctx.beginPath();
-      ctx.arc(l.x * canvas.width, l.y * canvas.height, 3, 0, Math.PI * 2);
+      ctx.arc(l.x * W, l.y * H, 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }, []);
@@ -111,8 +150,7 @@ export default function MonitorPage() {
       postureScore: Math.round(stats.postureScore * 100) / 100,
       alertCount: alertsRef.current.length,
     };
-    // capture the server verdict — the session may end QUOTA_EXHAUSTED with the
-    // summary clamped to the remaining allowance (SC-005)
+    // the server may end the session QUOTA_EXHAUSTED with the summary clamped to the remaining allowance (SC-005)
     void api
       .endSession(session.id, summary)
       .then(({ session: ended }) => setQuotaEnded(ended.status === "QUOTA_EXHAUSTED"))
@@ -129,11 +167,14 @@ export default function MonitorPage() {
   const finalizeHandler = useRef<() => void>(() => {});
 
   // only stable things inside (setters, refs, module functions): safe in long-lived listeners
-  function recordVerdict(clientKey: string, verdict: "REAL" | "FALSE") {
+  function recordVerdict(clientKey: string, verdict: Verdict) {
     if (alertsRef.current.find((a) => a.id === clientKey)?.verdict !== "UNCONFIRMED") return;
     setAlerts((prev) => prev.map((a) => (a.id === clientKey ? { ...a, verdict } : a)));
     enqueue({ type: "verdict", clientKey, verdict });
     void flush();
+    setThanks(verdict);
+    window.clearTimeout(thanksTimer.current);
+    thanksTimer.current = window.setTimeout(() => setThanks(null), THANKS_MS);
   }
 
   // YES/NO answered on a system notification while another tab or app was in front (sw.js)
@@ -175,20 +216,20 @@ export default function MonitorPage() {
         drawOverlay(landmarks);
         setPersonPresent(engine.isPersonPresent());
       });
-      engine.addEventListener("posture:ok", () => setPosture({ state: "ok", category: null }));
-      engine.addEventListener("paused", () => setPosture({ state: "paused", category: null }));
-      engine.addEventListener("resumed", () => setPosture({ state: "ok", category: null }));
+      engine.addEventListener("posture:ok", () => updatePosture({ state: "ok", category: null }));
+      engine.addEventListener("paused", () => updatePosture({ state: "paused", category: null }));
+      engine.addEventListener("resumed", () => updatePosture({ state: "ok", category: null }));
       engine.addEventListener("posture:deviation", (e) => {
         const { category } = (e as CustomEvent).detail;
-        setPosture({ state: "deviation", category });
+        updatePosture({ state: "deviation", category });
       });
       engine.addEventListener("background-delayed", () => setBackgroundDelayed(true));
       // experimental too-close nudge (spec 002 §1.6): only during a session
       engine.addEventListener("eye:too-close", () => {
         if (!sessionRef.current) return;
         void notifyUser({
-          title: "جغد — فاصله از صفحه",
-          body: `به نظر می‌رسد به صفحه خیلی نزدیک نشسته‌اید (کمتر از حدود ${fa(EYE.tooCloseCm)} سانتی‌متر). کمی عقب‌تر بنشینید. (آزمایشی)`,
+          title: "جغد",
+          body: `خیلی به صفحه نزدیکی، کمتر از حدود ${fa(EYE.tooCloseCm)} سانت. یه کم برو عقب. (آزمایشی)`,
           tag: "eye-too-close",
         });
       });
@@ -198,13 +239,8 @@ export default function MonitorPage() {
         setBreakDue(reason);
         if (document.hidden || !document.hasFocus()) {
           void notifyUser({
-            title: "جغد — استراحت چشم",
-            body:
-              reason === "interval"
-                ? "۲۰ دقیقه گذشت: ۲۰ ثانیه به نقطه‌ای دور نگاه کنید."
-                : reason === "blink"
-                  ? "پلک‌زدن شما کم شده است؛ ۲۰ ثانیه به نقطه‌ای دور نگاه کنید. (آزمایشی)"
-                  : "نشانه‌های خستگی دیده شد؛ یک استراحت کوتاه بگیرید. (آزمایشی)",
+            title: "جغد",
+            body: `${BREAK_COPY[reason].title} ${BREAK_COPY[reason].body}`,
             tag: "eye-break",
           });
         }
@@ -223,6 +259,7 @@ export default function MonitorPage() {
       engine.addEventListener("alert", (e) => {
         const alert = (e as CustomEvent).detail as AlertEvent;
         setAlerts((prev) => [...prev, { ...alert, verdict: "UNCONFIRMED" }]);
+        marksRef.current.push(samplesRef.current.length);
         const sid = sessionRef.current?.id;
         if (sid) {
           enqueue({
@@ -236,11 +273,11 @@ export default function MonitorPage() {
             },
           });
         }
-        // in this tab the alert list asks for the verdict; elsewhere the notification does
+        // in this tab the deck asks for the verdict; elsewhere the notification does
         if (document.hidden || !document.hasFocus()) {
           void notifyUser({
-            title: "جغد — هشدار وضعیت بدن",
-            body: `${alert.reason}. درست تشخیص دادیم؟`,
+            title: "جغد",
+            body: `${ALERT_CUE_FA[alert.category]} درست گفتم؟`,
             tag: "posture-alert",
             verdictFor: alert.id,
           });
@@ -262,8 +299,8 @@ export default function MonitorPage() {
       diag?.({ kind: "end", error: `${name}: ${(err as Error)?.message ?? err}`.slice(0, 300) });
       setError(
         cameraOn
-          ? "بارگذاری مدل تشخیص ناموفق بود. اتصال اینترنت را بررسی و صفحه را دوباره بارگذاری کنید."
-          : CAMERA_ERRORS[name] ?? "خطا در دسترسی به دوربین."
+          ? "مدل تشخیص بار نشد. اینترنتتو چک کن و صفحه رو دوباره باز کن."
+          : CAMERA_ERRORS[name] ?? "به دوربین نرسیدم. یه بار دیگه امتحان کن."
       );
     } finally {
       setBusy(false);
@@ -279,7 +316,7 @@ export default function MonitorPage() {
     try {
       const b = await engine.calibrate().catch(() => null);
       if (!b) {
-        setError("تنظیم انجام نشد. در این ۲ ثانیه ثابت و روبه‌روی دوربین بنشینید و دوباره امتحان کنید.");
+        setError(`نشد ثبتش کنم. این ${fa(2)} ثانیه ثابت و روبه‌روی دوربین بشین و دوباره امتحان کن.`);
         return;
       }
       const res = await api.createBaseline({ landmarks: b.landmarks, torsoScale: b.torsoScale, face: b.face });
@@ -306,16 +343,18 @@ export default function MonitorPage() {
       const quota = await api.quota().catch(() => null);
       const remaining = quota ? quota.limitSeconds - quota.usedSeconds : Infinity;
       if (remaining < 1800) {
-        setQuotaWarning(
-          `کمتر از ${fa(Math.max(1, Math.round(remaining / 60)))} دقیقه از سهمیه ماهانه شما باقی مانده است.`
-        );
+        setQuotaWarning(`کمتر از ${fa(Math.max(1, Math.round(remaining / 60)))} دقیقه از سهمیه‌ی این ماهت مونده.`);
       }
 
       const { session: created } = await api.createSession({ baselineId });
       engine.resetStats();
+      samplesRef.current = [];
+      marksRef.current = [];
       setAlerts([]);
       setBreakDue(null);
       setBreaksTaken(0);
+      setMonitoredSec(0);
+      setLiveScore(0);
       setSession(created);
       setPhase("running");
       startKeepalive(); // background-tab timer exemption (research §4)
@@ -341,11 +380,30 @@ export default function MonitorPage() {
     }
   }
 
+  // back to a fresh camera + calibration; the video element stays mounted for the new stream
+  function newSession() {
+    setSession(null);
+    setAlerts([]);
+    setFinalStats(null);
+    setFinalEye(null);
+    setQuotaEnded(false);
+    setQuotaWarning(null);
+    setBackgroundDelayed(false);
+    setLive(null);
+    setThanks(null);
+    updatePosture({ state: "paused", category: null });
+    setPhase("idle");
+    void startCamera();
+  }
+
   useEffect(() => {
     const id = window.setInterval(() => {
       const engine = engineRef.current;
       if (engine && phase === "running") {
-        setMonitoredSec(Math.round(engine.getStats().monitoredMs / 1000));
+        const stats = engine.getStats();
+        samplesRef.current.push(postureRef.current.state);
+        setMonitoredSec(Math.round(stats.monitoredMs / 1000));
+        setLiveScore(stats.postureScore);
         setLive(engine.getLive());
       }
     }, 1000);
@@ -357,6 +415,7 @@ export default function MonitorPage() {
       engineRef.current?.stop();
       stopKeepalive();
       stopOutbox();
+      window.clearTimeout(thanksTimer.current);
       const video = videoRef.current;
       const stream = video?.srcObject as MediaStream | null;
       stream?.getTracks().forEach((t) => t.stop());
@@ -371,131 +430,292 @@ export default function MonitorPage() {
 
   if (!supported) {
     return (
-      <main className="stack card" style={{ maxWidth: 560, margin: "var(--space-8) auto" }}>
-        <h1>مرورگر پشتیبانی نمی‌شود</h1>
-        <p>
-          برای مانیتورینگ وضعیت به دوربین و اعلان‌های مرورگر نیاز است. لطفاً از یک مرورگر مدرن
-          (کروم، فایرفاکس یا اج) روی دسکتاپ استفاده کنید.
-        </p>
+      <main className="page monitor-unsupported">
+        <h1 className="visually-hidden">پایش وضعیت بدن</h1>
+        <OwlGuide mood="shy" say="unsupported" size={88}>
+          <strong>این مرورگر از پسش برنمیاد.</strong>
+          <p>برای پایش به دوربین و اعلان‌های مرورگر نیاز دارم. با کروم، فایرفاکس یا اج روی کامپیوتر بیا.</p>
+        </OwlGuide>
       </main>
     );
   }
 
+  const notices: { id: string; text: string }[] = [];
+  if (quotaWarning) notices.push({ id: "quota", text: quotaWarning });
+  if (notifyPerm === "denied") {
+    notices.push({
+      id: "notify",
+      text: "اعلان‌ها برای این سایت بسته‌ست، پس وقتی تو یه تب یا برنامه‌ی دیگه‌ای هشدارها رو نمی‌بینی. از آیکون قفل کنار آدرس سایت اعلان رو روشن کن.",
+    });
+  }
+  if (backgroundDelayed) {
+    notices.push({
+      id: "background",
+      text: "وقتی این تب پشت بقیه‌ست ممکنه دیرتر ببینمت. برای دقت بیشتر بازش نگه دار.",
+    });
+  }
+
+  const showDeck = phase === "running" || phase === "ended";
+  const pendingCount = alerts.filter((a) => a.verdict === "UNCONFIRMED").length;
+
   return (
-    <main className="stack" style={{ maxWidth: 860, margin: "0 auto", padding: "var(--space-6)" }}>
-      <h1>مانیتورینگ وضعیت</h1>
-
-      <div className="row" style={{ alignItems: "flex-start", gap: "var(--space-6)", flexWrap: "wrap" }}>
-        <div style={{ position: "relative", flex: "1 1 320px" }}>
-          <video
-            ref={videoRef}
-            playsInline
-            muted
-            style={{ width: "100%", borderRadius: "var(--radius-md)", background: "var(--color-surface)" }}
-          />
-          <canvas
-            ref={canvasRef}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
-            aria-hidden
-          />
-        </div>
-
-        <div className="stack" style={{ flex: "1 1 300px" }}>
-          {phase === "idle" && (
-            <section className="stack card">
-              <h2>شروع مانیتورینگ</h2>
-              <p>برای شروع، دسترسی به دوربین لازم است. همه پردازش تصویر روی دستگاه شما می‌ماند.</p>
-              {error && <p className="field-error">{error}</p>}
-              <button className="btn btn-primary" onClick={startCamera} disabled={busy}>
-                {busy ? "در حال راه‌اندازی…" : "فعال‌سازی دوربین"}
-              </button>
-            </section>
+    <main className="page monitor" data-phase={phase}>
+      <h1 className="visually-hidden">پایش وضعیت بدن</h1>
+      <div className="monitor-grid">
+        <aside className="monitor-rail">
+          <div className="rail-guide">{renderGuide()}</div>
+          {showDeck && (
+            <div className="rail-deck">
+              <AlertDeck alerts={alerts} onVerdict={recordVerdict} />
+            </div>
           )}
+        </aside>
 
-          {phase === "calibrating" && (
-            <CalibrationPanel
-              personPresent={personPresent}
-              hasBaseline={baselineId !== null}
-              busy={busy}
-              calibrating={calibrating}
-              error={error}
-              onCalibrate={onCalibrate}
-              onStart={onStartSession}
-            />
-          )}
-
-          {phase === "running" && session && (
-            <>
-              {quotaWarning && <p style={{ color: "var(--color-warn)" }}>{quotaWarning}</p>}
-              <SessionPanel
-                posture={posture}
-                alerts={alerts}
-                monitoredSec={monitoredSec}
-                live={live}
-                soundOn={soundOn}
-                onToggleSound={() => {
-                  const next = !soundOn;
-                  setSoundOn(next);
-                  setSoundEnabled(next);
-                }}
-                onEnd={endSession}
-                onVerdict={recordVerdict}
-                notifyPerm={notifyPerm}
-                onEnableNotify={() => void askNotificationPermission().then(setNotifyPerm)}
-                breakDue={breakDue}
-                breaksTaken={breaksTaken}
-                onBreakDismiss={() => {
-                  engineRef.current?.dismissBreak();
-                  setBreakDue(null);
-                }}
-                onBreakSnooze={() => {
-                  engineRef.current?.snoozeBreak();
-                  setBreakDue(null);
-                }}
-                backgroundDelayed={backgroundDelayed}
-              />
-            </>
-          )}
-
-          {phase === "ended" && session && (
-            <section className="stack card">
-              <h2>جلسه پایان یافت</h2>
-              {quotaEnded && (
-                <p style={{ color: "var(--color-warn)" }}>
-                  سهمیه ماهانه شما در پایان این جلسه تمام شد؛ خلاصه جلسه ذخیره شده است و تا شروع
-                  ماه بعد جلسه جدیدی آغاز نمی‌شود.
+        <div className="monitor-main">
+          <div className="stage" data-phase={phase} data-state={posture.state}>
+            <video ref={videoRef} className="stage-video" playsInline muted />
+            <canvas ref={canvasRef} className="stage-canvas" aria-hidden />
+            {phase === "idle" && (
+              <div className="stage-idle">
+                <CalibrationFrame personPresent={false} calibrating={false} />
+                <p className="small muted">
+                  {busy ? "دارم دوربینو روشن می‌کنم…" : "دوربین خاموشه. تصویرت فقط همین‌جا روی دستگاهت پردازش می‌شه."}
                 </p>
-              )}
-              {finalStats && (
-                <p>
-                  زمان مانیتورینگ: {faDuration(Math.round(finalStats.monitoredMs / 1000))} — امتیاز
-                  وضعیت: {fa(Math.round(finalStats.postureScore))} از ۱۰۰
-                  <br />
-                  زمان در وضعیت نامناسب:{" "}
-                  {faDuration(Math.round((finalStats.monitoredMs - finalStats.goodMs) / 1000))}
-                </p>
-              )}
-              {Object.keys(alertMix).length === 0 ? (
-                <p>در این جلسه هشداری ثبت نشد.</p>
-              ) : (
-                <ul>
-                  {(Object.keys(alertMix) as Category[]).map((c) => (
-                    <li key={c}>
-                      {CATEGORY_FA[c]}: {fa(alertMix[c] ?? 0)} بار
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {finalEye && <EyeSummary stats={finalEye} />}
-              <h3>تمرین‌های پیشنهادی</h3>
-              <ContentList records={rankByAlertMix(EXERCISES, alertMix).slice(0, 2)} />
-              <Link to="/dashboard" className="btn btn-primary">
-                مشاهده در داشبورد
-              </Link>
-            </section>
-          )}
+              </div>
+            )}
+            {phase === "calibrating" && <CalibrationFrame personPresent={personPresent} calibrating={calibrating} />}
+            {phase === "running" && (
+              <div className="stage-top">
+                <StageBadge posture={posture} />
+                <span className="stage-clock num" title="زمان پایش">
+                  {clockFa(monitoredSec)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="main-rest">
+            {phase === "running" && (
+              <>
+                <SessionNotice notices={notices} />
+                <LiveStrip score={liveScore} monitoredSec={monitoredSec} live={live} breaksTaken={breaksTaken} />
+                <Ribbon samples={samplesRef.current} marks={marksRef.current} />
+                <SessionControls
+                  soundOn={soundOn}
+                  onToggleSound={() => {
+                    const next = !soundOn;
+                    setSoundOn(next);
+                    setSoundEnabled(next);
+                  }}
+                  notifyPerm={notifyPerm}
+                  onEnableNotify={() => void askNotificationPermission().then(setNotifyPerm)}
+                  onEnd={endSession}
+                />
+              </>
+            )}
+            {phase === "ended" && renderSummary()}
+          </div>
         </div>
       </div>
     </main>
   );
+
+  function renderGuide() {
+    if (phase === "idle") {
+      const startBtn = (
+        <button className="btn btn-primary" onClick={startCamera} disabled={busy}>
+          {busy && <span className="spinner" aria-hidden />}
+          {busy ? "یه لحظه…" : "روشن کردن دوربین"}
+        </button>
+      );
+      if (error) {
+        return (
+          <OwlGuide mood="shy" say={`e:${error}`} role="alert" actions={startBtn}>
+            <strong>یه چیزی درست پیش نرفت.</strong>
+            <p>{error}</p>
+          </OwlGuide>
+        );
+      }
+      if (busy) {
+        return (
+          <OwlGuide mood="peek" say="loading" actions={startBtn}>
+            <strong>دارم آماده می‌شم…</strong>
+            <p>دوربین و مدل تشخیص دارن بار می‌شن. بار اول چند ثانیه طول می‌کشه.</p>
+          </OwlGuide>
+        );
+      }
+      return (
+        <OwlGuide mood="watch" say="intro" actions={startBtn}>
+          <strong>سلام! من جغدم.</strong>
+          <p>
+            از توی دوربین فقط چند تا نقطه‌ی سر و شونه‌تو دنبال می‌کنم. هر وقت قوز کردی یا سرت رفت جلو، بهت
+            می‌گم و دلیلشم می‌گم. تصویرت از این دستگاه بیرون نمی‌ره.
+          </p>
+        </OwlGuide>
+      );
+    }
+
+    if (phase === "calibrating") {
+      return (
+        <CalibrationGuide
+          personPresent={personPresent}
+          hasBaseline={baselineId !== null}
+          busy={busy}
+          calibrating={calibrating}
+          error={error}
+          onCalibrate={onCalibrate}
+          onStart={onStartSession}
+        />
+      );
+    }
+
+    if (phase === "ended") {
+      const actions = (
+        <>
+          <button className="btn btn-primary" onClick={newSession} disabled={quotaEnded}>
+            جلسه جدید
+          </button>
+          <Link to="/dashboard" className="btn">
+            مشاهده داشبورد
+          </Link>
+        </>
+      );
+      if (quotaEnded) {
+        return (
+          <OwlGuide mood="sleep" say="quota-ended" actions={actions}>
+            <strong>سهمیه‌ی این ماهت تموم شد.</strong>
+            <p>خلاصه‌ی این جلسه ذخیره شده. از اول ماه بعد دوباره با هم شروع می‌کنیم.</p>
+          </OwlGuide>
+        );
+      }
+      return (
+        <OwlGuide mood="happy" say="ended" actions={actions}>
+          <strong>تموم شد. اینم خلاصه‌ی جلسه‌ت.</strong>
+          <p>
+            {pendingCount > 0
+              ? "هنوز به چند تا هشدار جواب ندادی. الانم می‌تونی، دقت هشدارهام توی داشبورد از همین جوابا درمیاد."
+              : "همه‌چی ثبت شد. روند چند روزتو توی داشبورد می‌بینی."}
+          </p>
+        </OwlGuide>
+      );
+    }
+
+    // running
+    if (breakDue) {
+      return (
+        <OwlGuide
+          mood="watch"
+          say={`break:${breakDue}`}
+          actions={
+            <>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  engineRef.current?.dismissBreak();
+                  setBreakDue(null);
+                }}
+              >
+                متوجه شدم
+              </button>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  engineRef.current?.snoozeBreak();
+                  setBreakDue(null);
+                }}
+              >
+                {fa(5)} دقیقه بعد
+              </button>
+            </>
+          }
+        >
+          <BreakMessage due={breakDue} />
+        </OwlGuide>
+      );
+    }
+    if (posture.state === "deviation" && posture.category) {
+      return (
+        <OwlGuide mood="alert" say={`dev:${posture.category}`}>
+          <strong>{CATEGORY_FA[posture.category]}</strong>
+          <p>{ALERT_CUE_FA[posture.category]}</p>
+        </OwlGuide>
+      );
+    }
+    if (thanks) {
+      return (
+        <OwlGuide mood="happy" say={`thanks:${thanks}`}>
+          <strong>{thanks === "REAL" ? "مرسی، ثبت شد." : "حق با توئه، ثبتش کردم."}</strong>
+          <p>
+            {thanks === "REAL"
+              ? "دقت هشدارهامو از روی همین جوابا توی داشبورد می‌بینی."
+              : "این هشدار تو تمرین‌هایی که آخر جلسه پیشنهاد می‌دم حساب نمی‌شه."}
+          </p>
+        </OwlGuide>
+      );
+    }
+    if (posture.state === "paused") {
+      return (
+        <OwlGuide mood="sleep" say="paused">
+          <strong>کجا رفتی؟</strong>
+          <p>هر وقت برگشتی جلوی دوربین ادامه می‌دیم. این وقفه از سهمیه‌ت کم نمی‌شه و تو امتیاز هم حساب نمی‌شه.</p>
+        </OwlGuide>
+      );
+    }
+    return (
+      <OwlGuide mood="watch" say="ok">
+        <strong>صاف بشین، من حواسم هست.</strong>
+        <p>هر وقت قوز کنی یا سرت بره جلو، همین‌جا بهت می‌گم.</p>
+      </OwlGuide>
+    );
+  }
+
+  function renderSummary() {
+    if (!finalStats) return null;
+    const monitored = Math.round(finalStats.monitoredMs / 1000);
+    const bad = Math.round((finalStats.monitoredMs - finalStats.goodMs) / 1000);
+    const cats = Object.keys(alertMix) as Category[];
+    return (
+      <section className="card stack summary" aria-labelledby="summary-title">
+        <h2 id="summary-title">خلاصه‌ی جلسه</h2>
+        <dl className="live-strip">
+          <div className="stat">
+            <dt className="stat-label">امتیاز وضعیت از ۱۰۰</dt>
+            <dd className="stat-value">{fa(Math.round(finalStats.postureScore))}</dd>
+          </div>
+          <div className="stat">
+            <dt className="stat-label">زمان پایش</dt>
+            <dd className="stat-value">{faDuration(monitored)}</dd>
+          </div>
+          <div className="stat">
+            <dt className="stat-label">زمان با وضعیت نامناسب</dt>
+            <dd className="stat-value">{faDuration(bad)}</dd>
+          </div>
+          <div className="stat">
+            <dt className="stat-label">هشدار</dt>
+            <dd className="stat-value">{fa(alerts.length)}</dd>
+          </div>
+        </dl>
+        <Ribbon samples={samplesRef.current} marks={marksRef.current} />
+
+        {cats.length === 0 ? (
+          <p className="muted">توی این جلسه هشداری لازم نشد.</p>
+        ) : (
+          <ul className="summary-cats">
+            {cats.map((c) => (
+              <li key={c} className="row">
+                <CategoryGlyph category={c} size={22} />
+                <span>{CATEGORY_FA[c]}</span>
+                <span className="num muted">{fa(alertMix[c] ?? 0)} بار</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {finalEye && <EyeSummary stats={finalEye} />}
+
+        <h3>دو تا تمرین برای همین جلسه</h3>
+        <ContentList records={rankByAlertMix(EXERCISES, alertMix).slice(0, 2)} />
+      </section>
+    );
+  }
 }

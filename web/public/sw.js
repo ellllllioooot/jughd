@@ -20,7 +20,7 @@ self.addEventListener("message", (event) => {
         data: ask ? { clientKey: data.verdictFor } : undefined,
         actions: ask
           ? [
-              { action: "REAL", title: "بله" },
+              { action: "REAL", title: "آره" },
               { action: "FALSE", title: "نه" },
             ]
           : undefined,
