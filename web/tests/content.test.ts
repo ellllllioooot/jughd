@@ -8,7 +8,7 @@ import {
 } from "../src/content";
 import { EYE, THRESHOLDS } from "../src/engine/thresholds";
 
-const CATEGORIES: ContentCategory[] = ["NECK", "SHOULDER", "SLOUCH", "GENERAL"];
+const CATEGORIES: ContentCategory[] = ["NECK", "SHOULDER", "SLOUCH", "LEAN", "GENERAL"];
 
 function checkCitation(record: { id: string; citation: { source: string; reference: string; url: string } }) {
   expect(record.citation.source, `${record.id} citation.source`).toBeTruthy();
@@ -45,7 +45,7 @@ describe("wellness content completeness (constitution III / SC-007)", () => {
   });
 
   it("every posture-threshold config entry cites its source (research §2)", () => {
-    const allowed = new Set(["hansraj-2014", "niosh-97-141"]);
+    const allowed = new Set(["hansraj-2014", "niosh-97-141", "rula-1993"]);
     for (const [category, t] of Object.entries(THRESHOLDS)) {
       checkCitation({ id: `threshold ${category}`, citation: t.citation });
       expect(allowed.has(t.citation.source), `${category} source`).toBe(true);

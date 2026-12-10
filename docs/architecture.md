@@ -20,8 +20,19 @@ browser                                server (Docker: api, web, caddy)
    `ImageBitmap`s (≤20 fps, fixed `Float32Array(132)` buffers, deterministic
    `bitmap.close()`). The frame itself is never stored or sent.
 2. `geometry.ts` derives torso-normalized features (ear–shoulder offset, head
-   forward angle, shoulder tilt, trunk lean) → signals for NECK / SHOULDER /
-   SLOUCH against the user's baseline. Pure functions, unit-tested.
+   forward angle, signed shoulder roll, shoulder position) → signals for NECK /
+   SHOULDER / SLOUCH / LEAN against the user's baseline. Pure functions,
+   unit-tested. Body-lean rules (spec 003 §1, §6):
+   - Side lean (LEAN): the shoulder roll that a matching sideways shift of the
+     shoulders explains (trunk pivoting at the hips). Roll without the shift is
+     a raised shoulder (SHOULDER); shift without roll is moving the chair.
+   - Forward lean stays SLOUCH: the head's scale is compared with the
+     shoulders' scale raised to 1.5, the faster approach of a head that sits
+     farther from the hips.
+   - Sliding down in the chair (SLOUCH, experimental): the shoulder drop left
+     after correcting for distance (pinhole scaling about the frame centre) and
+     subtracting what a healthy recline explains (`L(1 − cos θ)` for a move
+     back of `L sin θ`). Copy speaks of lost back support, not disc pressure.
 3. `alert-manager.ts` runs a state machine per category:
    `OK → PENDING (≥θ_high) → ALERTED (after 3 s sustain)`, re-alert only after
    recovery (`<θ_low = 0.7·θ_high`) or 60 s cooldown. Paused time (person
@@ -69,8 +80,10 @@ Every threshold and wellness record carries `citation {source, reference, url}`
 |---|---|---|
 | `hansraj-2014` | neck (head-forward) thresholds & tips | Hansraj KK, "Assessment of Stresses in the Cervical Spine Caused by Posture and Position of the Head," Surg Technol Int. 2014;25:277–279 — https://pubmed.ncbi.nlm.nih.gov/25393825/ |
 | `niosh-97-141` | shoulder/slouch thresholds, tips, exercises | DHHS (NIOSH) Publication No. 97-141, Musculoskeletal Disorders and Workplace Factors (1997) — https://www.cdc.gov/niosh/docs/97-141/ |
+| `rula-1993` | side-lean (LEAN) category, tip | McAtamney L, Corlett EN, "RULA: a survey method for the investigation of work-related upper limb disorders," Appl Ergon. 1993;24(2):91–99 — https://doi.org/10.1016/0003-6870(93)90080-S |
 | `aao-20-20-20` | 20-20-20 eye-break rule | American Academy of Ophthalmology, "Computers, Digital Devices, and Eye Strain" — https://www.aao.org/eye-health/tips-prevention/computer-usage |
 
-Signal thresholds: θ_high = 0.10 (NECK/SHOULDER), 0.12 (SLOUCH); θ_low =
+Signal thresholds: θ_high = 0.10 (NECK/SHOULDER), 0.12 (SLOUCH), 10° (LEAN,
+a visibility heuristic: RULA scores any side-bend); θ_low =
 0.7·θ_high; sustain 3 s; cooldown 60 s. v1 feedback is pure labeling
 ("real"/"false") for a future data set — no machine-learning claims are made.

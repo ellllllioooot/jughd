@@ -1,7 +1,7 @@
 // v1 classifier: deterministic geometry vs the calibrated baseline
 // (constitution IV phase 1). Built for a front-facing laptop webcam: head and
 // shoulders are in frame, hips usually are not. Pure functions only — tested in web/tests.
-import { NECK_FLEXION_DEG, THRESHOLDS, type Category } from "./thresholds";
+import { CATEGORIES, NECK_FLEXION_DEG, THRESHOLDS, type Category } from "./thresholds";
 import type { FaceBaseline, FaceSample } from "./face";
 
 export interface Landmark {
@@ -66,11 +66,12 @@ export interface PostureFeatures {
   headPitch: number;
   /** ear-to-ear width in frame heights — head scale when no face transform is available */
   earWidth: number;
-  /** shoulder-line tilt vs horizontal, radians */
-  shoulderTilt: number;
+  /** shoulder-line roll vs horizontal, radians; signed so a side lean rolls and shifts with the same sign */
+  shoulderRoll: number;
   /** shoulder width in frame heights — grows when leaning toward the screen */
   width: number;
-  /** shoulder-line height in frame heights — grows when sinking into the chair */
+  /** shoulder midpoint offset from the frame centre, frame heights */
+  shoulderX: number;
   shoulderY: number;
 }
 
@@ -89,9 +90,10 @@ export function extractFeatures(lms: Landmark[], aspect = 1): PostureFeatures {
     neckHeight: (shoulder.y - ear.y) / w,
     headPitch: (nose.y - ear.y) / w,
     earWidth: dist(le, re),
-    shoulderTilt: Math.atan2(Math.abs(rs.y - ls.y), Math.abs(rs.x - ls.x)),
+    shoulderRoll: Math.atan((ls.y - rs.y) / (ls.x - rs.x || 1e-9)),
     width,
-    shoulderY: shoulder.y,
+    shoulderX: shoulder.x - aspect / 2,
+    shoulderY: shoulder.y - 0.5,
   };
 }
 
@@ -107,8 +109,9 @@ export type PostureSignals = Record<Category, number>;
  * (SLOUCH); shoulders narrower while the head stays = rounding (SHOULDER).
  *
  * NECK: neck shortened, head pitched down, or head forward of the shoulders.
- * SHOULDER: shoulder line tilted, or shoulders rounded.
- * SLOUCH: leaning toward the screen, or sinking down in the chair.
+ * SHOULDER: one shoulder raised or dropped, or shoulders rounded.
+ * SLOUCH: leaning toward the screen, or sliding down in the chair (experimental).
+ * LEAN: the whole upper body tipped to one side.
  */
 export function computeSignals(
   lms: Landmark[],
@@ -119,21 +122,47 @@ export function computeSignals(
   const f = extractFeatures(lms, aspect);
   const b = extractFeatures(baseline.landmarks, aspect);
   const w0 = b.width || 1;
+  const w = f.width || 1;
   const fb = face ? baseline.face : undefined;
   const headScale = fb ? fb.distanceCm / (face!.distanceCm || 1) : f.earWidth / (b.earWidth || 1);
   const shoulderScale = f.width / w0;
   const pitch = fb
     ? ((face!.pitch - fb.pitch) / NECK_FLEXION_DEG) * THRESHOLDS.NECK.thetaHigh
     : f.headPitch - b.headPitch;
+  // Distance change: narrower shoulders with the head in place is rounding, not moving away.
+  const depth = Math.max(shoulderScale, Math.min(headScale, 1));
+  // A rigid lean in brings the head closer faster than the shoulders (farther from the hips).
+  const headForward = headScale / depth ** (depth > 1 ? LEAN_HEAD_GAIN : 1) - 1;
+  // Pinhole camera: moving only toward/away scales offsets from the frame centre. What is left over
+  // is real movement, in shoulder widths.
+  const shift = (f.shoulderX - b.shoulderX * depth) / w;
+  const sink = (f.shoulderY - b.shoulderY * depth) / w;
+
+  // Side lean = the part of the roll that a matching sideways shift explains (trunk pivots at the hips).
+  const roll = f.shoulderRoll - b.shoulderRoll;
+  const swing = Math.asin(Math.max(-1, Math.min(1, shift / TRUNK_W)));
+  const lean = Math.sign(roll) === Math.sign(swing) ? Math.min(Math.abs(roll), Math.abs(swing)) : 0;
+
+  // Reclining by θ moves the shoulders back TRUNK_W·sin θ and drops them TRUNK_W·(1 − cos θ).
+  // Sliding down drops them much more than that for the same move back.
+  const back = Math.min(TRUNK_W, CAMERA_W * Math.max(0, 1 / depth - 1));
+  const recline = TRUNK_W - Math.sqrt(TRUNK_W ** 2 - back ** 2);
+
   return {
-    NECK: Math.max(0, b.neckHeight - f.neckHeight, pitch, headScale - Math.max(shoulderScale, 1)),
-    SHOULDER: Math.max(
-      Math.abs(f.shoulderTilt - b.shoulderTilt),
-      Math.min(headScale, 1) - shoulderScale
-    ),
-    SLOUCH: Math.max(0, shoulderScale - 1, (f.shoulderY - b.shoulderY) / w0),
+    NECK: Math.max(0, b.neckHeight - f.neckHeight, pitch, headForward),
+    SHOULDER: Math.max(0, Math.abs(roll) - lean, Math.min(headScale, 1) - shoulderScale),
+    SLOUCH: Math.max(0, shoulderScale - 1, sink - recline),
+    LEAN: lean,
   };
 }
+
+// shortcut: fixed adult proportions; per-user values from calibration if verdicts show misses.
+/** Hip-to-shoulder length of a seated adult, in shoulder widths (~50 cm / ~37 cm). */
+const TRUNK_W = 1.35;
+/** Laptop camera to shoulders, in shoulder widths (~65 cm / ~37 cm). */
+const CAMERA_W = 1.8;
+/** How much faster the head's scale grows than the shoulders' in a rigid forward lean. */
+const LEAN_HEAD_GAIN = 1.5;
 
 function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b);
@@ -143,8 +172,9 @@ function median(values: number[]): number {
 
 /** Per-category median of recent frames: one glitchy frame cannot start or reset a deviation. */
 export function medianSignals(frames: PostureSignals[]): PostureSignals {
-  const med = (c: Category) => median(frames.map((f) => f[c]));
-  return { NECK: med("NECK"), SHOULDER: med("SHOULDER"), SLOUCH: med("SLOUCH") };
+  return Object.fromEntries(
+    CATEGORIES.map((c) => [c, median(frames.map((f) => f[c]))])
+  ) as PostureSignals;
 }
 
 /** Fewer person-detected frames than this in the calibration window = unreliable. */
@@ -178,10 +208,9 @@ export function buildBaseline(
     };
   }
 
-  const categories = Object.keys(THRESHOLDS) as Category[];
   const moved = frames.filter((f, i) => {
     const s = computeSignals(f, baseline, aspect, faces[i] ?? null);
-    return categories.some((c) => s[c] >= THRESHOLDS[c].thetaLow);
+    return CATEGORIES.some((c) => s[c] >= THRESHOLDS[c].thetaLow);
   }).length;
   return moved > frames.length / 4 ? null : baseline;
 }

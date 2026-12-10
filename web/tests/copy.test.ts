@@ -29,7 +29,7 @@ describe("Persian copy review (T051 / constitution VII)", () => {
   });
 
   it("names every alert category in Persian", () => {
-    for (const category of ["NECK", "SHOULDER", "SLOUCH"] as const) {
+    for (const category of ["NECK", "SHOULDER", "SLOUCH", "LEAN"] as const) {
       expect(PERSIAN.test(CATEGORY_FA[category]), category).toBe(true);
     }
   });

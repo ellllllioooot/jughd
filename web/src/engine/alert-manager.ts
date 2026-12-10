@@ -2,7 +2,7 @@
 // deviation ≥ θ_high sustained for T_sustain → alert; recovery below θ_low
 // (hysteresis) returns to OK; re-alert only after recovery or T_cooldown.
 import type { Landmark, PostureSignals } from "./geometry";
-import { THRESHOLDS, type Category, type CategoryThreshold } from "./thresholds";
+import { CATEGORIES, THRESHOLDS, type Category, type CategoryThreshold } from "./thresholds";
 
 export interface AlertEvent {
   id: string; // doubles as the outbox clientKey
@@ -28,15 +28,14 @@ export interface TimelineStats {
 const REASONS: Record<Category, string> = {
   NECK: "گردن رو به جلو خم شده است",
   SHOULDER: "شانه‌ها گرد یا نامتقارن شده‌اند",
-  SLOUCH: "تنه به جلو خم شده (نشستن قوزکرده)",
+  SLOUCH: "تنه به جلو خم شده یا روی صندلی پایین سُر خورده است",
+  LEAN: "کل بالاتنه به یک طرف خم شده است",
 };
 
+const fresh = () => Object.fromEntries(CATEGORIES.map((c) => [c, { mode: "OK" }])) as Record<Category, CatState>;
+
 export class AlertManager {
-  private cats: Record<Category, CatState> = {
-    NECK: { mode: "OK" },
-    SHOULDER: { mode: "OK" },
-    SLOUCH: { mode: "OK" },
-  };
+  private cats = fresh();
   private state: PostureState = "paused";
   private monitoredMs = 0;
   private goodMs = 0;
@@ -71,7 +70,7 @@ export class AlertManager {
     this.monitoredMs += dt;
 
     let deviating: Category | null = null;
-    for (const category of ["NECK", "SHOULDER", "SLOUCH"] as Category[]) {
+    for (const category of CATEGORIES) {
       const t = this.thresholds[category];
       const s = signals[category];
       const cat = this.cats[category];
@@ -129,7 +128,7 @@ export class AlertManager {
 
   /** Fresh timeline/state for a new monitoring session. */
   reset() {
-    this.cats = { NECK: { mode: "OK" }, SHOULDER: { mode: "OK" }, SLOUCH: { mode: "OK" } };
+    this.cats = fresh();
     this.monitoredMs = 0;
     this.goodMs = 0;
     this.lastTs = null;

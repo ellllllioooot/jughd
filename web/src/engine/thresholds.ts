@@ -1,6 +1,6 @@
 // Tunable detection config. Every entry cites its source (constitution III:
 // threshold config entries are verified by web/tests/content.test.ts).
-export type Category = "NECK" | "SHOULDER" | "SLOUCH";
+export type Category = "NECK" | "SHOULDER" | "SLOUCH" | "LEAN";
 
 export interface Citation {
   source: string;
@@ -35,6 +35,13 @@ export const NIOSH_97_141: Citation = {
   url: "https://www.cdc.gov/niosh/docs/97-141/",
 };
 
+export const RULA_1993: Citation = {
+  source: "rula-1993",
+  reference:
+    'McAtamney L, Corlett EN, "RULA: a survey method for the investigation of work-related upper limb disorders," Appl Ergon. 1993;24(2):91–99',
+  url: "https://doi.org/10.1016/0003-6870(93)90080-S",
+};
+
 const SUSTAIN_MS = 3000;
 const COOLDOWN_MS = 60_000;
 
@@ -59,9 +66,15 @@ export const THRESHOLDS: Record<Category, CategoryThreshold> = {
   NECK: threshold("NECK", 0.1, HANSRAJ_2014),
   // shoulder-line tilt / shoulders narrowing while the head stays put (rounding)
   SHOULDER: threshold("SHOULDER", 0.1, NIOSH_97_141),
-  // leaning toward the screen / sinking down in the chair
+  // leaning toward the screen / sliding down in the chair
   SLOUCH: threshold("SLOUCH", 0.12, NIOSH_97_141),
+  // whole upper body leaning to one side, radians. RULA scores any trunk side-bend as a risk;
+  // shortcut: 10° is a camera-visibility heuristic, not a cited cut-off; revisit with verdict data
+  LEAN: threshold("LEAN", (10 * Math.PI) / 180, RULA_1993),
 };
+
+/** Category order: the first deviating one names the posture state. */
+export const CATEGORIES = Object.keys(THRESHOLDS) as Category[];
 
 /**
  * Extra head flexion (degrees, vs calibration) that equals the NECK threshold:

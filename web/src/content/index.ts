@@ -1,6 +1,6 @@
 // Wellness content (research §12, constitution III): every record carries a
 // REQUIRED citation — verified by web/tests/content.test.ts.
-export type ContentCategory = "NECK" | "SHOULDER" | "SLOUCH" | "GENERAL";
+export type ContentCategory = "NECK" | "SHOULDER" | "SLOUCH" | "LEAN" | "GENERAL";
 
 export interface Citation {
   source: string;
@@ -39,6 +39,13 @@ const NIOSH: Citation = {
   url: "https://www.cdc.gov/niosh/docs/97-141/",
 };
 
+const RULA: Citation = {
+  source: "rula-1993",
+  reference:
+    'McAtamney L, Corlett EN, "RULA: a survey method for the investigation of work-related upper limb disorders," Appl Ergon. 1993;24(2):91–99',
+  url: "https://doi.org/10.1016/0003-6870(93)90080-S",
+};
+
 const AAO_20_20_20: Citation = {
   source: "aao-20-20-20",
   reference:
@@ -70,6 +77,14 @@ export const TIPS: ContentRecord[] = [
       "پشت صندلی از گودی کمر پشتیبانی کند و کف پاها روی زمین باشد. نشستن قوزکرده طولانی، وضعیت نامتعارف تنه و عامل خطر آسیب است.",
     category: "SLOUCH",
     citation: NIOSH,
+  },
+  {
+    id: "tip-lean-1",
+    title_fa: "وزن روی هر دو طرف",
+    body_fa:
+      "وزن بدن را روی هر دو نشیمنگاه پخش کنید و به یک دسته صندلی تکیه ندهید. خم شدن تنه به یک طرف، در ارزیابی RULA یک عامل خطر جداگانه است.",
+    category: "LEAN",
+    citation: RULA,
   },
   {
     id: "tip-general-1",
@@ -104,6 +119,14 @@ export const EXERCISES: ContentRecord[] = [
     body_fa:
       "لبه صندلی بنشینید، دست‌ها را پشت سر قلاب کنید و به آرامی به عقب باز شوید تا قفسه سینه باز شود؛ ۱۵ ثانیه نگه دارید.",
     category: "SLOUCH",
+    citation: NIOSH,
+  },
+  {
+    id: "ex-lean-1",
+    title_fa: "کشش پهلو",
+    body_fa:
+      "صاف بنشینید، دست راست را بالای سر ببرید و آرام به چپ خم شوید تا پهلوی راست کشیده شود. ۱۵ ثانیه نگه دارید، هر طرف ۳ بار.",
+    category: "LEAN",
     citation: NIOSH,
   },
   {

@@ -24,6 +24,7 @@ enum AlertCategory {
   NECK
   SHOULDER
   SLOUCH
+  LEAN
 }
 
 enum AlertVerdict {
@@ -113,6 +114,7 @@ model SessionMinute {
   neckSec          Int // a category counts while at or above its recovery threshold; they can overlap
   shoulderSec      Int
   slouchSec        Int
+  leanSec          Int               @default(0)
   faceSec          Int // face in view: the blink-rate denominator
   blinks           Int? // null when the face ran too slowly to see blinks that minute
   incompleteBlinks Int?

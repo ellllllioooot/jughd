@@ -3,7 +3,7 @@ import { ApiError } from "../lib/errors";
 
 export interface AlertInput {
   clientKey: string;
-  category: "NECK" | "SHOULDER" | "SLOUCH";
+  category: "NECK" | "SHOULDER" | "SLOUCH" | "LEAN";
   occurredAt: string;
   landmarksSnapshot: unknown;
 }

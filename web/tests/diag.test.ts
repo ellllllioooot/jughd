@@ -8,7 +8,7 @@ const frame = (now: number, withFace: boolean): DiagFrame => ({
   faceMs: 20,
   person: true,
   face: withFace ? { pitch: 10, yaw: 0, distanceCm: 55, blink: 0.1, jaw: 0, gaze: 0 } : null,
-  signals: withFace ? { NECK: 0.2, SHOULDER: 0, SLOUCH: 0.1 } : null,
+  signals: withFace ? { NECK: 0.2, SHOULDER: 0, SLOUCH: 0.1, LEAN: 0 } : null,
   state: "ok",
 });
 

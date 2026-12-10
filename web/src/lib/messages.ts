@@ -4,14 +4,16 @@ import type { AlertCategory, ApiErrorCode } from "./api";
 export const CATEGORY_FA: Record<AlertCategory, string> = {
   NECK: "گردن",
   SHOULDER: "شانه‌ها",
-  SLOUCH: "نشستن قوزکرده",
+  SLOUCH: "قوز و لم دادن",
+  LEAN: "کج نشستن",
 };
 
 /** The owl's casual cue for each alert: what it saw and what to do (shown in-app and in notifications). */
 export const ALERT_CUE_FA: Record<AlertCategory, string> = {
   NECK: "سرت رفته جلو. چونه رو یه کم بده تو و سرتو بکش عقب.",
   SHOULDER: "شونه‌هات گرد یا کج شدن. بازشون کن و آروم بده عقب.",
-  SLOUCH: "داری قوز می‌کنی. کمرتو صاف کن و به پشتی تکیه بده.",
+  SLOUCH: "یا قوز کردی یا تو صندلی سُر خوردی پایین. باسنتو بده عقب، تا ته صندلی، و به پشتی تکیه بده.",
+  LEAN: "کل بدنت رفته یه طرف. وزنتو بنداز وسط صندلی و صاف بشین.",
 };
 
 /** Error codes → Persian copy (contracts/api.md: web client renders Persian). */

@@ -55,7 +55,7 @@ Recalibration inserts a new row (versioned history, no updates/deletes).
 | clientKey | uuid | unique — idempotency key from the client outbox |
 | sessionId | uuid | FK → MonitoringSession, indexed |
 | userId | uuid | FK → User, indexed |
-| category | enum | `NECK` \| `SHOULDER` \| `SLOUCH` |
+| category | enum | `NECK` \| `SHOULDER` \| `SLOUCH` \| `LEAN` |
 | occurredAt | timestamptz | alert time (client clock, server-validated on write) |
 | landmarksSnapshot | jsonb | 33×{x,y,z,score} at alert time — numbers only |
 | verdict | enum | `UNCONFIRMED` \| `REAL` \| `FALSE` (default `UNCONFIRMED`) |

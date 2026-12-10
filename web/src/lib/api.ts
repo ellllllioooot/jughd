@@ -4,7 +4,7 @@ import type { MinuteRecord } from "../engine/minutes";
 
 export type Tier = "FREE" | "PRO";
 export type SessionStatus = "ACTIVE" | "COMPLETED" | "QUOTA_EXHAUSTED";
-export type AlertCategory = "NECK" | "SHOULDER" | "SLOUCH";
+export type AlertCategory = "NECK" | "SHOULDER" | "SLOUCH" | "LEAN";
 export type AlertVerdict = "UNCONFIRMED" | "REAL" | "FALSE";
 
 export interface Landmark {

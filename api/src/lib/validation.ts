@@ -53,7 +53,7 @@ export const endSessionSchema = z.object({
 
 export const alertInputSchema = z.object({
   clientKey: z.string().uuid(),
-  category: z.enum(["NECK", "SHOULDER", "SLOUCH"]),
+  category: z.enum(["NECK", "SHOULDER", "SLOUCH", "LEAN"]),
   occurredAt: z.string().datetime(),
   landmarksSnapshot: landmarksSchema,
 });
@@ -74,6 +74,7 @@ export const minuteInputSchema = z
     neckSec: sec,
     shoulderSec: sec,
     slouchSec: sec,
+    leanSec: sec.default(0), // clients queued before LEAN existed send no leanSec
     faceSec: sec,
     blinks: z.number().int().min(0).max(200).nullable(),
     incompleteBlinks: z.number().int().min(0).max(200).nullable(),
@@ -87,7 +88,7 @@ export const minuteInputSchema = z
   .refine(
     (m) =>
       m.goodSec <= m.monitoredSec &&
-      Math.max(m.neckSec, m.shoulderSec, m.slouchSec) <= m.monitoredSec &&
+      Math.max(m.neckSec, m.shoulderSec, m.slouchSec, m.leanSec) <= m.monitoredSec &&
       (m.blinks === null
         ? m.incompleteBlinks === null
         : m.incompleteBlinks !== null && m.incompleteBlinks <= m.blinks),

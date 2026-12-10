@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MinuteRecorder } from "../src/engine/minutes";
 import { THRESHOLDS } from "../src/engine/thresholds";
 
-const ok = { NECK: 0, SHOULDER: 0, SLOUCH: 0 };
-const neck = { NECK: THRESHOLDS.NECK.thetaHigh, SHOULDER: 0, SLOUCH: 0 };
+const ok = { NECK: 0, SHOULDER: 0, SLOUCH: 0, LEAN: 0 };
+const neck = { NECK: THRESHOLDS.NECK.thetaHigh, SHOULDER: 0, SLOUCH: 0, LEAN: 0 };
 const face = (distanceCm: number, pitch: number) => ({ distanceCm, pitch, yaw: 0, blink: 0, jaw: 0, gaze: 0 });
 const counts = (blinks: number, incompleteBlinks: number, breaks = 0) => ({ blinks, incompleteBlinks, breaks, yawns: 0, closures: 0 });
 

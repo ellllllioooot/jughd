@@ -13,6 +13,7 @@ export interface MinuteRecord {
   neckSec: number;
   shoulderSec: number;
   slouchSec: number;
+  leanSec: number;
   faceSec: number;
   /** null when the face ran below MIN_BLINK_FPS this minute: blinks fall between frames */
   blinks: number | null;
@@ -40,7 +41,7 @@ const ZERO: EyeCounts = { blinks: 0, incompleteBlinks: 0, breaks: 0, yawns: 0, c
 
 const MINUTE_MS = 60_000;
 const MAX_GAP_MS = 1000; // a stalled tab must not book minutes of time to one frame
-const CATS: Category[] = ["NECK", "SHOULDER", "SLOUCH"];
+const CATS: Category[] = ["NECK", "SHOULDER", "SLOUCH", "LEAN"];
 
 function median(xs: number[]): number | null {
   if (!xs.length) return null;
@@ -56,7 +57,7 @@ const within = (v: number | null, lo: number, hi: number) => (v !== null && v > 
 export class MinuteRecorder {
   private index = 0;
   private lastT: number | null = null;
-  private ms = { monitored: 0, good: 0, NECK: 0, SHOULDER: 0, SLOUCH: 0, face: 0 };
+  private ms = { monitored: 0, good: 0, NECK: 0, SHOULDER: 0, SLOUCH: 0, LEAN: 0, face: 0 };
   private distances: number[] = [];
   private pitches: number[] = [];
   private faceFrames = 0;
@@ -116,6 +117,7 @@ export class MinuteRecorder {
       neckSec: sec(ms.NECK),
       shoulderSec: sec(ms.SHOULDER),
       slouchSec: sec(ms.SLOUCH),
+      leanSec: sec(ms.LEAN),
       faceSec: sec(ms.face),
       blinks: blinksSeen ? b : null,
       incompleteBlinks: blinksSeen ? Math.min(b, counts.incompleteBlinks - at.incompleteBlinks) : null,
@@ -125,7 +127,7 @@ export class MinuteRecorder {
       yawns: Math.min(60, counts.yawns - at.yawns),
       eyeClosures: Math.min(60, counts.closures - at.closures),
     };
-    this.ms = { monitored: 0, good: 0, NECK: 0, SHOULDER: 0, SLOUCH: 0, face: 0 };
+    this.ms = { monitored: 0, good: 0, NECK: 0, SHOULDER: 0, SLOUCH: 0, LEAN: 0, face: 0 };
     this.distances = [];
     this.pitches = [];
     this.faceFrames = 0;

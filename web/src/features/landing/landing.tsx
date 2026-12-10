@@ -8,7 +8,7 @@ import { SessionDemo } from "./session-demo";
 import { LiveStats } from "./stats";
 import "./landing.css";
 
-const CATEGORIES = ["NECK", "SHOULDER", "SLOUCH"] as const;
+const CATEGORIES = ["NECK", "SHOULDER", "SLOUCH", "LEAN"] as const;
 
 // fixed, sparse sky (percent positions): the same night every visit
 const STARS: [number, number][] = [

@@ -1,6 +1,6 @@
 # جغد (Jughd) — نظارت وضعیت بدن
 
-Webcam posture monitoring: the browser watches neck/shoulder/slouch geometry
+Webcam posture monitoring: the browser watches neck/shoulder/slouch/side-lean geometry
 against a per-user baseline and warns on sustained deviation. All image
 processing stays on the device — only numeric landmark data reaches the
 server (see `docs/architecture.md`).

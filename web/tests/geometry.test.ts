@@ -41,6 +41,34 @@ function scaled(lms: Landmark[], k: number): Landmark[] {
 const EARS = [7, 8];
 const baseline = { landmarks: upright(), torsoScale: 0.3 };
 
+/** Rigid trunk tipped sideways by `deg` about the hips, 1.35 shoulder widths below the shoulders. */
+function tipped(deg: number): Landmark[] {
+  const r = (deg * Math.PI) / 180;
+  const px = 0.5;
+  const py = 0.6 + 1.35 * 0.3;
+  return upright().map((l) => ({
+    ...l,
+    x: px + (l.x - px) * Math.cos(r) - (l.y - py) * Math.sin(r),
+    y: py + (l.x - px) * Math.sin(r) + (l.y - py) * Math.cos(r),
+  }));
+}
+
+/**
+ * Upper body reclined by `deg` about the hips, plus `slide` shoulder widths of sinking straight
+ * down, seen by a camera 1.8 shoulder widths away (ears sit one shoulder width above the shoulders).
+ */
+function reclined(deg: number, slide = 0): Landmark[] {
+  const w = 0.3;
+  const r = (deg * Math.PI) / 180;
+  const k = 1.8 / (1.8 + 1.35 * Math.sin(r));
+  let lms = move(upright(), [11, 12], 0, (1.35 * (1 - Math.cos(r)) + slide) * w);
+  lms = move(lms, [0, ...EARS], 0, (2.35 * (1 - Math.cos(r)) + slide) * w);
+  return scaled(lms, k);
+}
+
+const alerting = (s: PostureSignals) =>
+  (Object.keys(s) as (keyof PostureSignals)[]).filter((c) => s[c] >= THRESHOLDS[c].thetaHigh);
+
 describe("frontal geometry (constitution IV phase 1)", () => {
   it("baseline against itself yields zero deviation", () => {
     const s = computeSignals(upright(), baseline);
@@ -103,6 +131,45 @@ describe("frontal geometry (constitution IV phase 1)", () => {
     expect(b.NECK).toBeCloseTo(a.NECK, 5);
   });
 
+  it("whole upper body tipped sideways → LEAN only", () => {
+    for (const deg of [12, -12]) {
+      const s = computeSignals(tipped(deg), baseline);
+      expect(alerting(s)).toEqual(["LEAN"]);
+    }
+    expect(computeSignals(tipped(6), baseline).LEAN).toBeLessThan(THRESHOLDS.LEAN.thetaLow);
+  });
+
+  it("one shoulder raised with the trunk upright → SHOULDER, not LEAN", () => {
+    const s = computeSignals(move(upright(), [11], 0, -0.04), baseline);
+    expect(alerting(s)).toEqual(["SHOULDER"]);
+    expect(s.LEAN).toBe(0);
+  });
+
+  it("sliding the chair sideways is not a lean", () => {
+    expect(alerting(computeSignals(move(upright(), [0, ...EARS, 11, 12], 0.08, 0), baseline))).toEqual([]);
+  });
+
+  it("shoulder tilt is signed: a tilt that changes side reads at full size", () => {
+    const tiltedBase = { landmarks: move(upright(), [11], 0, 0.02), torsoScale: 0.3 };
+    const s = computeSignals(move(upright(), [11], 0, -0.02), tiltedBase);
+    expect(s.SHOULDER).toBeGreaterThan(THRESHOLDS.SHOULDER.thetaHigh);
+  });
+
+  it("reclining 20° against the backrest raises nothing", () => {
+    expect(alerting(computeSignals(reclined(20), baseline))).toEqual([]);
+    expect(computeSignals(reclined(20), baseline).SLOUCH).toBeLessThan(THRESHOLDS.SLOUCH.thetaLow);
+  });
+
+  it("sliding down in the chair while moving back → SLOUCH (experimental)", () => {
+    const s = computeSignals(reclined(15, 0.3), baseline);
+    expect(s.SLOUCH).toBeGreaterThan(THRESHOLDS.SLOUCH.thetaHigh);
+    expect(s.NECK).toBeLessThan(THRESHOLDS.NECK.thetaLow);
+  });
+
+  it("rolling the chair back is not a posture change", () => {
+    expect(alerting(computeSignals(scaled(upright(), 0.8), baseline))).toEqual([]);
+  });
+
   it("corrects for the camera aspect ratio", () => {
     // the same 0.04 drop is a smaller tilt in a 16:9 frame (wider pixels per x unit)
     const lms = move(upright(), [11], 0, 0.04);
@@ -138,6 +205,16 @@ describe("face + shoulder fusion (spec 002 §1.4)", () => {
     const s = computeSignals(scaled(upright(), 1.2), withFace, 1, face(5, 50));
     expect(s.SLOUCH).toBeGreaterThan(THRESHOLDS.SLOUCH.thetaHigh);
     expect(s.NECK).toBeCloseTo(0, 5);
+  });
+
+  it("rigid forward lean (head nears the camera faster than the shoulders) → SLOUCH, not NECK", () => {
+    const k = 1.25;
+    const s = computeSignals(scaled(upright(), k), withFace, 1, face(5, 60 / k ** 1.5));
+    expect(alerting(s)).toEqual(["SLOUCH"]);
+    // head pushed forward on top of the lean still reads as NECK
+    expect(computeSignals(scaled(upright(), k), withFace, 1, face(5, 52 / k ** 1.5)).NECK).toBeGreaterThan(
+      THRESHOLDS.NECK.thetaHigh
+    );
   });
 
   it(`${NECK_FLEXION_DEG}° of extra head flexion reaches the NECK threshold`, () => {
@@ -179,8 +256,8 @@ describe("face + shoulder fusion (spec 002 §1.4)", () => {
 
 describe("smoothing and calibration", () => {
   it("median smoothing ignores a single-frame spike", () => {
-    const calm = { NECK: 0.01, SHOULDER: 0, SLOUCH: 0 };
-    const frames = [calm, calm, calm, { NECK: 0.9, SHOULDER: 0.9, SLOUCH: 0.9 }, calm];
+    const calm = { NECK: 0.01, SHOULDER: 0, SLOUCH: 0, LEAN: 0 };
+    const frames = [calm, calm, calm, { NECK: 0.9, SHOULDER: 0.9, SLOUCH: 0.9, LEAN: 0.9 }, calm];
     expect(medianSignals(frames)).toEqual(calm);
   });
 
@@ -209,7 +286,7 @@ describe("smoothing and calibration", () => {
 });
 
 function signals(neck: number, shoulder = 0, slouch = 0): PostureSignals {
-  return { NECK: neck, SHOULDER: shoulder, SLOUCH: slouch };
+  return { NECK: neck, SHOULDER: shoulder, SLOUCH: slouch, LEAN: 0 };
 }
 
 function run(
