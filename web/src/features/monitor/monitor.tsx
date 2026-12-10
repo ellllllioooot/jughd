@@ -25,6 +25,7 @@ import { startKeepalive, stopKeepalive } from "../../lib/keepalive";
 import { finalizeSession } from "../../lib/session-finalize";
 import { enqueue, flush, startOutbox, stopOutbox } from "../../lib/outbox";
 import { diagUploader } from "../../lib/diag";
+import { perfTracker, track } from "../../lib/track";
 import { useAuth } from "../auth/auth-context";
 import { fa, faDuration } from "../../design/persian";
 import { OwlGuide } from "../../design/guide";
@@ -202,6 +203,7 @@ export default function MonitorPage() {
     setError(null);
     setBusy(true);
     const diag = user?.admin ? diagUploader() : null;
+    const perf = perfTracker();
     let cameraOn = false;
     try {
       unlockAudio(); // user-gesture gate for audio (research §3)
@@ -214,10 +216,11 @@ export default function MonitorPage() {
       video.srcObject = stream;
       await video.play();
       cameraOn = true;
+      track("camera_ok");
 
       const engine = new MonitorEngine();
       engineRef.current = engine;
-      if (diag) engine.enableDiag(diag);
+      engine.enableDiag(diag ? (row) => { diag(row); perf(row); } : perf);
       engine.addEventListener("frame", (e) => {
         const { landmarks } = (e as CustomEvent).detail;
         drawOverlay(landmarks);
@@ -304,6 +307,7 @@ export default function MonitorPage() {
     } catch (err) {
       const name = (err as { name?: string }).name ?? "";
       diag?.({ kind: "end", error: `${name}: ${(err as Error)?.message ?? err}`.slice(0, 300) });
+      track(cameraOn ? "engine_error" : "camera_error", { error: name.slice(0, 64) || "unknown" });
       setError(
         cameraOn
           ? "مدل تشخیص بار نشد. اینترنتتو چک کن و صفحه رو دوباره باز کن."
@@ -323,6 +327,7 @@ export default function MonitorPage() {
     try {
       const b = await engine.calibrate().catch(() => null);
       if (!b) {
+        track("calibrate_fail");
         setError(`نشد ثبتش کنم. این ${fa(2)} ثانیه ثابت و روبه‌روی دوربین بشین و دوباره امتحان کن.`);
         return;
       }
@@ -342,7 +347,10 @@ export default function MonitorPage() {
     if (!engine || !baselineId) return;
     // its own click, not alongside the camera prompt: Chrome quiets a second concurrent
     // request into an omnibox chip. Alerts reach another tab or app only as notifications.
-    void askNotificationPermission().then(setNotifyPerm);
+    void askNotificationPermission().then((perm) => {
+      setNotifyPerm(perm);
+      track("notify_perm", { perm });
+    });
     setBusy(true);
     setError(null);
     try {

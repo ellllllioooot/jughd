@@ -74,7 +74,7 @@ export class MonitorEngine extends EventTarget {
   private stopped = false;
   private diag: { window: DiagWindow; sink: (row: DiagRow) => void } | null = null;
 
-  /** Admin diagnostics: call before start(); rows go to sink (spec 002 §3). */
+  /** Diagnostics: call before start(); rows go to sink (admin rows, spec 002 §3; device speed for the admin dashboard). */
   enableDiag(sink: (row: DiagRow) => void) {
     this.diag = { window: new DiagWindow(), sink };
   }
