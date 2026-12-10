@@ -17,6 +17,10 @@ holds image/video data — only numeric landmark coordinates and derived numbers
 | passwordHash | text | scrypt output + params + salt, never exposed via API |
 | tier | enum | `FREE` \| `PRO` (default `FREE`; future tiers extend the enum) |
 | createdAt | timestamptz | set on registration |
+| guest | boolean | default false; expo guest with no credentials (`passwordHash = "!"`) |
+| source | text? | ≤32 chars `[a-z0-9-]`; where a guest came from (`expo` or a booth id) |
+| fingerprint | text? | sha256 of `deviceInfo`, indexed; groups device classes, never a sign-in key |
+| deviceInfo | json? | a guest's device facts: browser, screen, cores, memory, GPU (no images) |
 
 Relationships: owns Baseline (1..n), MonitoringSession (1..n), Alert (1..n via
 sessions), AuthSession (1..n), PushSubscription (1..n).
@@ -90,6 +94,8 @@ Logout deletes the row (immediate revocation).
 - **UsageQuota** = `SUM(MonitoringSession.durationSec)` for the user's calendar
   month vs tier limit (`FREE`: 12h = 43,200s). Enforced at session start and
   mid-session (see transitions). Self-healing, zero drift.
+  Guests get one lifetime allowance instead (`GUEST_SECONDS`, 120 h), summed
+  from `User.createdAt` with no reset.
 - **GlobalAggregate** = `COUNT`/`SUM` over users, sessions, monitored hours,
   alerts; computed on request with a 60s cache for the landing page.
 - **ClassifierAccuracy** = `COUNT(verdict=REAL) / COUNT(verdict≠UNCONFIRMED)`
@@ -128,3 +134,4 @@ User.tier:
 - `Alert (sessionId)`, `Alert (userId)` — session detail, posture-score aggregates
 - `Alert (clientKey)` unique — idempotent outbox flushes
 - `AuthSession (userId)`, `PushSubscription (userId)`
+- `User (fingerprint)`: device classes on the admin dashboard

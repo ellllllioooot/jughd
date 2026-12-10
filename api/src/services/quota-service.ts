@@ -16,21 +16,27 @@ export function monthWindow(now: Date = new Date()) {
 }
 
 export async function getQuota(userId: string, now: Date = new Date()) {
-  const { periodStart, periodEnd } = monthWindow(now);
-  const [sum, user] = await Promise.all([
-    prisma.monitoringSession.aggregate({
-      where: { userId, startedAt: { gte: periodStart, lt: periodEnd } },
-      _sum: { durationSec: true },
-    }),
-    prisma.user.findUnique({ where: { id: userId }, select: { tier: true } }),
-  ]);
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { tier: true, guest: true, createdAt: true },
+  });
+  // guests: one lifetime allowance counted from sign-up, never reset (periodEnd null)
+  const { periodStart, periodEnd } = user?.guest
+    ? { periodStart: user.createdAt, periodEnd: null }
+    : monthWindow(now);
+  const sum = await prisma.monitoringSession.aggregate({
+    where: { userId, startedAt: periodEnd ? { gte: periodStart, lt: periodEnd } : { gte: periodStart } },
+    _sum: { durationSec: true },
+  });
   const usedSeconds = sum._sum.durationSec ?? 0;
-  const limitSeconds = TIER_LIMIT_SECONDS[user?.tier ?? "FREE"] ?? config.freeMonthlySeconds;
+  const limitSeconds = user?.guest
+    ? config.guestSeconds
+    : (TIER_LIMIT_SECONDS[user?.tier ?? "FREE"] ?? config.freeMonthlySeconds);
   return {
     usedSeconds,
     limitSeconds,
     periodStart: periodStart.toISOString(),
-    periodEnd: periodEnd.toISOString(),
+    periodEnd: periodEnd ? periodEnd.toISOString() : null,
     exhausted: usedSeconds >= limitSeconds,
   };
 }

@@ -5,6 +5,8 @@ export interface Config {
   vapidPrivateKey: string | null;
   vapidSubject: string;
   freeMonthlySeconds: number;
+  /** expo guests: one allowance for the account's lifetime, no monthly reset */
+  guestSeconds: number;
   sessionSlidingSec: number;
   sessionAbsoluteSec: number;
   /** usernames that may send diagnostics (ADMIN_USERNAMES, comma-separated) */
@@ -44,6 +46,7 @@ export function loadConfig(): Config {
     vapidPrivateKey: priv,
     vapidSubject: process.env.VAPID_SUBJECT || "mailto:admin@example.com",
     freeMonthlySeconds: intEnv("FREE_MONTHLY_SECONDS", 43200), // 12h default
+    guestSeconds: intEnv("GUEST_SECONDS", 120 * 3600),
     sessionSlidingSec: intEnv("SESSION_SLIDING_SEC", 7 * 24 * 3600),
     sessionAbsoluteSec: intEnv("SESSION_ABSOLUTE_SEC", 30 * 24 * 3600),
     adminUsernames: (process.env.ADMIN_USERNAMES ?? "").split(",").map((u) => u.trim()).filter(Boolean),

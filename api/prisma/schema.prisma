@@ -40,6 +40,11 @@ model User {
   passwordHash String
   tier         Tier     @default(FREE)
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  // expo guests: no credentials, a lifetime allowance instead of the monthly one
+  guest        Boolean  @default(false)
+  source       String?  @db.VarChar(32) // where a guest came from, e.g. "expo"
+  fingerprint  String?  @db.VarChar(64) // sha256 of deviceInfo: groups device classes, never used to sign in
+  deviceInfo   Json? // browser, screen, cores, GPU: for our dashboards and engine tuning
 
   baselines    Baseline[]
   sessions     MonitoringSession[]
@@ -47,6 +52,8 @@ model User {
   authSessions AuthSession[]
   pushSubs     PushSubscription[]
   minutes      SessionMinute[]
+
+  @@index([fingerprint])
 }
 
 model Baseline {

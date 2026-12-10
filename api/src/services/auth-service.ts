@@ -1,4 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { z } from "zod";
+import type { guestSchema } from "../lib/validation";
 import { config } from "../lib/config";
 import { prisma } from "../lib/prisma";
 import { makeCookieValue, parseCookieValue } from "../lib/session";
@@ -36,6 +38,23 @@ export async function registerUser(input: {
     }
     throw err;
   }
+}
+
+/** Expo guest: a credential-less account. "!" is no valid scrypt hash, so it can never log in;
+    the cookie set at creation is its only key. */
+export async function createGuest(input: z.infer<typeof guestSchema>) {
+  const username = `guest_${randomBytes(6).toString("hex")}`;
+  return prisma.user.create({
+    data: {
+      email: `${username}@guest.invalid`,
+      username,
+      passwordHash: "!",
+      guest: true,
+      source: input.source,
+      fingerprint: createHash("sha256").update(JSON.stringify(input.device)).digest("hex"),
+      deviceInfo: input.device,
+    },
+  });
 }
 
 export async function authenticate(input: {
@@ -85,6 +104,7 @@ export function publicUser(user: {
   username: string;
   tier: string;
   createdAt: Date;
+  guest: boolean;
 }) {
   return {
     id: user.id,
@@ -92,6 +112,7 @@ export function publicUser(user: {
     username: user.username,
     tier: user.tier,
     createdAt: user.createdAt.toISOString(),
+    guest: user.guest,
     admin: config.adminUsernames.includes(user.username),
   };
 }

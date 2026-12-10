@@ -25,6 +25,29 @@ export const registerSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
+// expo guest sign-up: device facts only, bounded (they land in User.deviceInfo)
+const shortText = (max: number) => z.string().max(max).nullable();
+export const guestSchema = z
+  .object({
+    source: z.string().regex(/^[a-z0-9-]{1,32}$/).default("expo"),
+    device: z
+      .object({
+        ua: z.string().max(400),
+        lang: shortText(35),
+        tz: shortText(64),
+        platform: shortText(64),
+        screenW: z.number().int().min(0).max(20000),
+        screenH: z.number().int().min(0).max(20000),
+        dpr: z.number().finite().min(0).max(10),
+        cores: z.number().int().min(0).max(1024).nullable(),
+        memoryGb: z.number().finite().min(0).max(1024).nullable(),
+        touchPoints: z.number().int().min(0).max(64),
+        gpu: shortText(200),
+      })
+      .strict(),
+  })
+  .strict();
+
 export const loginSchema = z.object({
   emailOrUsername: z.string().min(3).max(254).transform((s) => s.toLowerCase()),
   password: z.string().min(1).max(128),

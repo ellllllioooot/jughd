@@ -14,7 +14,7 @@ video bytes.** Contract tests assert this on every route.
 - Timestamps: ISO-8601 UTC. Landmark arrays: `[{x, y, z, score}]`, 33 entries,
   normalized `[0,1]` coordinates.
 - Idempotency: alert writes carry client `clientKey` (unique) — replays are no-ops.
-- All routes except `/auth/register`, `/auth/login`, `/stats/global` require auth.
+- All routes except `/auth/register`, `/auth/login`, `/auth/guest`, `/stats/global` require auth.
 
 ## Endpoints
 
@@ -23,11 +23,21 @@ video bytes.** Contract tests assert this on every route.
 | Method & Path | Request | Response | Notes |
 |---------------|---------|----------|-------|
 | `POST /auth/register` | `{email, username, password}` | `201 {user}` + cookie | password ≥8 chars; 409 `EMAIL_TAKEN` / `USERNAME_TAKEN` |
+| `POST /auth/guest` | `{source?, device}` | `201 {user}` + cookie | expo funnel, no credentials; 30/min; see below |
 | `POST /auth/login` | `{emailOrUsername, password}` | `200 {user}` + cookie | rate-limited; 401 `INVALID_CREDENTIALS` (generic) |
 | `POST /auth/logout` | — | `204` | revokes server session |
 | `GET /auth/me` | — | `200 {user, quota}` | `quota` shape per `/quota` |
 
-`user` = `{id, email, username, tier, createdAt}` (never includes `passwordHash`).
+`user` = `{id, email, username, tier, createdAt, guest, admin}` (never includes `passwordHash`).
+
+`POST /auth/guest` creates a guest `User` (placeholder `guest_<hex>` username and `@guest.invalid`
+email, no usable password, so it can never log in; the cookie is its only key).
+`source` matches `^[a-z0-9-]{1,32}$` (default `"expo"`, set from the expo page's `?src=`).
+`device` = `{ua, lang, tz, platform, screenW, screenH, dpr, cores, memoryGb, touchPoints, gpu}`
+(strict; nullable where the browser may not say). The server stores it as `User.deviceInfo` plus
+`fingerprint` = sha256 of it: for dashboards and engine tuning, never for sign-in.
+A guest's quota is a lifetime allowance of `GUEST_SECONDS` (default 120 h) counted from
+`createdAt`, so `periodStart = createdAt` and `periodEnd = null`.
 
 ### Quota
 

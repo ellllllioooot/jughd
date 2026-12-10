@@ -30,7 +30,7 @@ export async function createSession(userId: string, baselineId: string) {
   if (!baseline) throw new ApiError(404, "NOT_FOUND", "baseline not found");
   const quota = await getQuota(userId);
   if (quota.exhausted) {
-    throw new ApiError(402, "QUOTA_EXHAUSTED", "monthly monitoring allowance is used up");
+    throw new ApiError(402, "QUOTA_EXHAUSTED", "monitoring allowance is used up");
   }
   return prisma.monitoringSession.create({
     data: { userId, baselineId, status: "ACTIVE" },
@@ -72,14 +72,14 @@ export async function endSession(
     status = "QUOTA_EXHAUSTED";
     // near-limit warning over Web Push (best effort)
     void sendPushToUser(userId, {
-      title: "جغد — سهمیه مانیتورینگ",
-      body: "سهمیه مانیتورینگ ماهانه شما تمام شده است.",
+      title: "جغد: زمان پایش",
+      body: "زمان پایشت تموم شد. خلاصه‌ی جلسه‌ت ذخیره شده.",
     });
   } else if (remaining - durationSec <= 1800) {
     // near-limit warning over Web Push (best effort, T028 sender)
     void sendPushToUser(userId, {
-      title: "جغد — سهمیه مانیتورینگ",
-      body: "کمتر از ۳۰ دقیقه از سهمیه ماهانه شما باقی مانده است.",
+      title: "جغد: زمان پایش",
+      body: "کمتر از ۳۰ دقیقه از زمان پایشت مونده.",
     });
   }
 

@@ -85,6 +85,26 @@ PRO placeholder = 10×). End-write clamps duration to the remaining allowance
 session ends `QUOTA_EXHAUSTED` and triggers a web-push warning. Near-limit
 (<30 min) pushes warn ahead of time.
 
+## Expo guests
+
+The booth QR opens `/expo?src=<booth>`. Tapping start calls `POST /auth/guest`,
+which creates a `User` with `guest = true`, a `guest_<hex>` username, an
+`@guest.invalid` email and `passwordHash = "!"`. That is no valid scrypt string,
+so the account can never log in: the `sid` cookie set by the call is its only
+key. A guest who clears cookies loses the account, so the header hides sign-out
+for guests.
+
+A guest's quota is one lifetime allowance of `GUEST_SECONDS` (default 120 h)
+counted from `createdAt`, and `GET /quota` returns `periodEnd: null`. Calibration,
+sessions, alerts and the dashboard work as they do for a registered user.
+
+The sign-up body carries device facts: browser, screen, cores, memory, touch
+points and the GPU renderer string. The server keeps them in `User.deviceInfo` and
+their sha256 in `User.fingerprint`, which groups device classes for the admin
+dashboard. Neither is used to sign anyone in. Sign-ups are limited to 30 a minute
+per IP, which behind Caddy is one shared bucket (see the `shortcut:` note in
+`api/src/routes/auth.ts`).
+
 ## Error envelope
 
 `{"error": {"code", "message"}}` with codes `VALIDATION_ERROR`, `EMAIL_TAKEN`,

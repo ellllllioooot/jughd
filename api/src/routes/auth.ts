@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { loginSchema, registerSchema } from "../lib/validation";
+import { guestSchema, loginSchema, registerSchema } from "../lib/validation";
 import { ApiError } from "../lib/errors";
 import { rateLimit } from "../lib/ratelimit";
 import { clearSessionCookie, requireAuth, setSessionCookie } from "../lib/session";
@@ -7,6 +7,7 @@ import { prisma } from "../lib/prisma";
 import {
   authenticate,
   createAuthSession,
+  createGuest,
   publicUser,
   registerUser,
   revokeAuthSession,
@@ -21,6 +22,22 @@ authRouter.post("/register", async (req, res, next) => {
     const user = await registerUser(input);
     const cookie = await createAuthSession(user.id);
     setSessionCookie(res, cookie);
+    res.status(201).json({ user: publicUser(user) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// expo QR funnel: no credentials, the session cookie is the account
+authRouter.post("/guest", async (req, res, next) => {
+  try {
+    // shortcut: req.ip is the proxy's address behind Caddy, so this caps guest sign-ups globally; key on CF-Connecting-IP if booths ever need more than 30/min
+    if (!rateLimit(`guest:ip:${req.ip ?? "unknown"}`, 30, 60_000)) {
+      throw new ApiError(429, "RATE_LIMITED", "too many guest sign-ups, try again later");
+    }
+    const input = guestSchema.parse(req.body);
+    const user = await createGuest(input);
+    setSessionCookie(res, await createAuthSession(user.id));
     res.status(201).json({ user: publicUser(user) });
   } catch (err) {
     next(err);
