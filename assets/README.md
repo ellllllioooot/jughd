@@ -31,8 +31,8 @@ device. All copy is formal Persian and states only what the app does today.
 - Size 70 × 290 cm. Backgrounds run to every edge; no white border.
 - Body text stays 5 cm from the sides, the header title 4 cm. The last line of the footer is 7 cm above the bottom edge and
   the owl starts 5.6 cm below the top, clear of a stand's base or hanging bar.
-- The QR code is 26 × 26 cm, quiet zone included. Its centre is 133 cm above the bottom edge,
-  about 140 cm once the banner stands in a roll-up base. Don't print it smaller than 20 cm.
+- The QR code is 26 × 26 cm, quiet zone included. Its centre is 129 cm above the bottom edge,
+  about 135 cm once the banner stands in a roll-up base. Don't print it smaller than 20 cm.
 - Colours: paper `#f7f4ee`, card `#efe9dd`, navy `#0a0f24`, ink `#121a3a`, body text `#4a5378`,
   teal `#1d6b66`. Font: Vazirmatn (free, OFL).
 - If the print shop's software has trouble with the PDF, send `banner-100dpi.png` instead.
