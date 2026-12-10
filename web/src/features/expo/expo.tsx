@@ -8,6 +8,7 @@ import { fa } from "../../design/persian";
 import { CATEGORY_FA } from "../../lib/messages";
 import { deviceInfo } from "../../lib/device";
 import { track } from "../../lib/track";
+import { prefetchVision } from "../../engine/pose";
 import { toPersianError } from "../../lib/errors";
 import "./expo.css";
 
@@ -45,6 +46,8 @@ export default function ExpoPage() {
 
   // funnel steps for the admin dashboard: the scan, how far into the popups, the start tap
   useEffect(() => track("expo_open", { src: source }), [source]);
+  // the model downloads while the popups are read, so start opens the camera without the long wait
+  useEffect(() => prefetchVision(), []);
   useEffect(() => {
     if (open) track("intro_step", { step, src: source });
   }, [open, step, source]);

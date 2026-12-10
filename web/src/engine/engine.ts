@@ -1,6 +1,6 @@
 // Imperative detection engine (research §8): EventTarget-based, outside React,
 // exposed to the UI through thin listeners. Owns the worker loop at 20 fps.
-import { PoseClient, type VisionInfo } from "./pose";
+import { PoseClient, defaultModel, type PoseModel, type VisionInfo } from "./pose";
 import { MinuteRecorder, type EyeCounts, type MinuteRecord } from "./minutes";
 import { BreakAdvisor, lookingAway } from "./breaks";
 import { DiagWindow, type DiagRow } from "./diag";
@@ -79,7 +79,7 @@ export class MonitorEngine extends EventTarget {
     this.diag = { window: new DiagWindow(), sink };
   }
 
-  async start(video: HTMLVideoElement, model: "lite" | "full" = "full") {
+  async start(video: HTMLVideoElement, model: PoseModel = defaultModel()) {
     this.video = video;
     this.stopped = false;
     // separate workers load and run in parallel: a pose frame costs max(pose, face), not the sum

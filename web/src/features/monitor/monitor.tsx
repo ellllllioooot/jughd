@@ -26,6 +26,7 @@ import { finalizeSession } from "../../lib/session-finalize";
 import { enqueue, flush, startOutbox, stopOutbox } from "../../lib/outbox";
 import { diagUploader } from "../../lib/diag";
 import { perfTracker, track } from "../../lib/track";
+import { prefetchVision } from "../../engine/pose";
 import { useAuth } from "../auth/auth-context";
 import { fa, faDuration } from "../../design/persian";
 import { OwlGuide } from "../../design/guide";
@@ -208,6 +209,7 @@ export default function MonitorPage() {
     try {
       unlockAudio(); // user-gesture gate for audio (research §3)
       void ensureServiceWorker();
+      prefetchVision(); // downloads while the camera prompt waits for an answer
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480, facingMode: "user" },
       });

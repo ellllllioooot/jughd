@@ -26,6 +26,28 @@ export interface VisionInfo {
   loadMs: number;
 }
 
+export type PoseModel = "lite" | "full";
+
+/** Phones get the lite pose model: 5.5 MB instead of 9.4 MB, and faster frames. */
+export function defaultModel(): PoseModel {
+  return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? "lite" : "full";
+}
+
+/**
+ * Starts the vision downloads early (the expo intro) so the monitor finds them in the HTTP
+ * cache (a week, see the Caddyfile). Same files FilesetResolver picks for a SIMD module worker.
+ */
+export function prefetchVision(model: PoseModel = defaultModel()) {
+  for (const path of [
+    "/mediapipe-wasm/vision_wasm_module_internal.js",
+    "/mediapipe-wasm/vision_wasm_module_internal.wasm",
+    `/models/pose_landmarker_${model}.task`,
+    "/models/face_landmarker.task",
+  ]) {
+    fetch(path).catch(() => {}); // best effort: the monitor fetches again on a miss
+  }
+}
+
 interface Pending {
   resolve: (v: unknown) => void;
   reject: (e: Error) => void;
