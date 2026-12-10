@@ -54,3 +54,5 @@ enforces this).
 
 - `docs/architecture.md` — components, data flow, citations appendix
 - `specs/001-posture-monitoring-mvp/` — spec, plan, contracts, quickstart
+- `specs/003-posture-accuracy-breaks/plan.md` — side lean, off-task pause, personal
+  sensitivity, session comparison, notifications, movement break; further development

@@ -151,3 +151,63 @@ lower-back discomfort).
 ## Final verification
 - [x] `npx vitest run` (web, api)
 - [x] `npx tsc --noEmit` (web, api) and `npm run build` (web)
+
+---
+
+## Further development
+
+Not built in this round. Each entry says what it would fix and what it needs first.
+
+**Before anything else: test on real people.** Every number added here (10° side lean,
+the slide-down recline formula, 20 s sustain, 1.5 s off-task) passed unit tests on
+synthetic landmarks only. A short session with 3 to 5 people, a laptop camera and a
+script (sit well, lean left/right 10° and 20°, slide down, recline, reach for a cup,
+turn to talk) would show which alerts fire and which should not. Until then LEAN and
+slide-down stay labelled experimental.
+
+**1 · Body lean**
+- Use hip landmarks when the camera sees them (external webcams often do) to measure
+  the trunk angle directly instead of inferring it from the shoulder shift.
+- Detect a moved camera (every landmark shifts and scales together) and ask for a new
+  calibration instead of reporting a lean.
+
+**2 · Doing something else**
+- Off task is judged from the face only. Wrist landmarks far outside the typing area
+  (reaching, holding a phone) could pause judging sooner than 1.5 s.
+- A "taking a call" toggle that pauses judging (not the session) for a few minutes.
+
+**3 · Personal learning**
+- The rule today can only relax a category. It cannot learn that a user wants stricter
+  alerts, because answers only reveal false alarms, never missed ones. To fix that, ask
+  now and then during a quiet stretch ("are you sitting well right now?"), rarely
+  enough not to annoy. Those answers are the missing positive labels.
+- Many false alarms in one category often mean the calibration drifted (new chair,
+  moved camera). Suggest recalibrating before relaxing the threshold.
+- Phase 2 classifier (constitution IV): a small TF.js model trained in the browser on
+  the user's own landmark snapshots and answers. It ships only if it beats the geometry
+  on answers it has not seen. Learning across users would need explicit opt-in and
+  landmark-only data, and is not planned.
+
+**4 · Session comparison**
+- Sessions recorded before this release used the old score (pending time counted as
+  bad, 3 s sustain), so the first comparisons overstate the improvement. Store a score
+  version on each session and compare only within the same version.
+- A weekly view: trend per category and the hour of day when posture slips most.
+- Count breaks taken versus ignored in the comparison table.
+
+**5 · Notifications**
+- Notification buttons ("got it", "false alarm") through the service worker's
+  `actions`, so an answer does not need the tab. Chromium only; other browsers keep
+  the plain notification.
+- A native wrapper only if users ask for start at login or a tray icon.
+
+**6 · Sliding down**
+- The recline formula assumes the shoulder-to-hip length from shoulder width. Measuring
+  it at calibration (when hips are visible) would tighten the line between reclining
+  and sliding.
+
+**7 · Movement break**
+- Let the user pick 30, 45 or 60 minutes.
+- At a standing desk the user stays in view, so standing time counts as seated today.
+  Shoulders far above the calibrated height for a minute could mark standing and pause
+  the seated clock.
