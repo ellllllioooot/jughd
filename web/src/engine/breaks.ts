@@ -2,9 +2,11 @@
 // web/tests/breaks.test.ts. Thresholds below are signal-processing heuristics, not health
 // thresholds; tiredness and the blink-drop suggestion ship labeled experimental.
 import type { FaceSample } from "./face";
+import { MOVE_BREAK } from "./thresholds";
 
-/** Why a break is suggested: the 20-20-20 timer, a falling blink rate, or signs of tiredness. */
-export type BreakReason = "interval" | "blink" | "tired";
+/** Why a break is suggested: the 20-20-20 timer, a falling blink rate, signs of tiredness,
+    or sitting too long (spec 003 §7). */
+export type BreakReason = "interval" | "blink" | "tired" | "move";
 
 export type BreakEvent = { type: "taken" } | { type: "due"; reason: BreakReason };
 
@@ -14,6 +16,8 @@ const AWAY_MS = 20_000;
 const RETURN_MS = 1000; // a glance back at the screen shorter than this doesn't end the break
 const MAX_GAP_MS = 1000; // a stalled tab must not book seconds of break to one frame
 const SNOOZE_MS = 5 * 60_000;
+const MOVE_MS = MOVE_BREAK.seatedMinutes * 60_000;
+const UP_MS = AWAY_MS; // out of the camera's view this long = got up from the desk
 // head turned past the screen's edge (a 35 cm screen at 50 cm spans ±19°); a second monitor
 // at that angle also reads as away. shortcut: no depth cue, revisit with real break verdicts
 const AWAY_YAW_DEG = 30;
@@ -69,15 +73,34 @@ export class BreakAdvisor {
   private closedPitch = 0;
   private closureCounted = false;
   private signs: number[] = [];
+  private seatedMs = 0; // in view since the person last left the desk
+  private goneMs = 0;
+  private hereMs = 0;
+  private dueReason: BreakReason | null = null;
 
   /**
    * Feed one frame. away: nobody at the desk, no face, or lookingAway(face).
    * blinks: the session's cumulative blink count; blinksReliable: fps high enough to see blinks.
+   * present: a person is in the camera's view (seated), whatever they are looking at.
    */
-  push(t: number, away: boolean, face: FaceSample | null, blinks: number, blinksReliable: boolean): BreakEvent | null {
+  push(
+    t: number,
+    away: boolean,
+    face: FaceSample | null,
+    blinks: number,
+    blinksReliable: boolean,
+    present: boolean
+  ): BreakEvent | null {
     const dt = this.lastT === null ? 0 : Math.min(Math.max(0, t - this.lastT), MAX_GAP_MS);
     this.lastT = t;
     this.stretchAt ??= t;
+    if (present) {
+      this.seatedMs += dt;
+      if ((this.hereMs += dt) >= RETURN_MS) this.goneMs = 0; // a flicker of the pose model is not a return
+    } else {
+      this.hereMs = 0;
+      if ((this.goneMs += dt) >= UP_MS) this.seatedMs = 0;
+    }
     this.tiredness(t, face);
     this.logBlinks(t, blinks);
 
@@ -101,13 +124,20 @@ export class BreakAdvisor {
 
     if (this.pending || t < this.snoozedUntil) return null;
     const reason = this.due(t, blinksReliable);
-    if (reason) this.pending = true;
+    if (reason) {
+      this.pending = true;
+      this.dueReason = reason;
+    }
     return reason ? { type: "due", reason } : null;
   }
 
   /** "Got it" without a break: the interval clock restarts, no break is counted. */
   dismiss(t: number) {
-    this.restart(t);
+    if (this.dueReason !== "move") return this.restart(t);
+    // still seated: ask again after another full stretch, the eye-break clock keeps running
+    this.seatedMs = 0;
+    this.pending = false;
+    this.dueReason = null;
   }
 
   /** "Later": the same suggestion may come back in 5 minutes. */
@@ -119,6 +149,7 @@ export class BreakAdvisor {
   private restart(t: number) {
     this.taskMs = 0;
     this.pending = false;
+    this.dueReason = null;
     this.snoozedUntil = -Infinity;
     this.signs = [];
     this.stretchAt = t;
@@ -128,6 +159,7 @@ export class BreakAdvisor {
   private due(t: number, blinksReliable: boolean): BreakReason | null {
     while (this.signs.length && this.signs[0] < t - TIRED_WINDOW_MS) this.signs.shift();
     if (this.signs.length >= TIRED_SIGNS) return "tired";
+    if (this.seatedMs >= MOVE_MS) return "move";
     if (blinksReliable && this.taskMs >= MIN_TASK_MS && this.baselineRate !== null) {
       const recent = this.rateSince(t - BLINK_WINDOW_MS);
       if (recent !== null && recent < BLINK_DROP * this.baselineRate) return "blink";

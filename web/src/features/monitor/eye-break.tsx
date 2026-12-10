@@ -1,5 +1,5 @@
 import { EYE_BREAK_RULE, type Citation } from "../../content";
-import { EYE } from "../../engine/thresholds";
+import { EYE, MOVE_BREAK } from "../../engine/thresholds";
 import type { BreakReason } from "../../engine/breaks";
 import { fa } from "../../design/persian";
 
@@ -19,6 +19,11 @@ export const BREAK_COPY: Record<BreakReason, { title: string; body: string; cita
     body: "چند بار خمیازه یا چشمای طولانی بسته دیدم. پاشو یه دوری بزن و از صفحه دور شو.",
     citation: null,
   },
+  move: {
+    title: `${fa(MOVE_BREAK.seatedMinutes)} دقیقه‌ست یه‌سره نشستی. پاشو یه کم راه برو.`,
+    body: "یکی دو دقیقه از پشت میز پاشو: چند قدم راه برو، یه لیوان آب بخور یا یه کم بدنتو کش بده.",
+    citation: MOVE_BREAK.citation,
+  },
 };
 
 /** Break reminder in the owl's bubble (T042 / FR-013, spec 002 §2.6–2.8): the engine decides
@@ -30,7 +35,9 @@ export function BreakMessage({ due }: { due: BreakReason }) {
       <strong>{c.title}</strong>
       <p>{c.body}</p>
       <p className="small muted">
-        وقتی {fa(20)} ثانیه از صفحه دور نگاه کنی یا از پشت میز پاشی، خودم استراحتو ثبت می‌کنم.
+        {due === "move"
+          ? `وقتی ${fa(20)} ثانیه از جلوی دوربین بری، خودم ثبتش می‌کنم.`
+          : `وقتی ${fa(20)} ثانیه از صفحه دور نگاه کنی یا از پشت میز پاشی، خودم استراحتو ثبت می‌کنم.`}
       </p>
       {c.citation && (
         <p className="xs muted">

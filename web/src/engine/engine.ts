@@ -216,7 +216,7 @@ export class MonitorEngine extends EventTarget {
         const eye = this.eye.stats(); // counts before this frame
         const done = this.minutes.push(now, signals && this.alertManager.alerted(), face, this.counts(eye));
         if (done) this.dispatchEvent(new CustomEvent("minute", { detail: done }));
-        const ev = this.breaks.push(now, away, face, eye.blinks, eye.fps >= MIN_BLINK_FPS);
+        const ev = this.breaks.push(now, away, face, eye.blinks, eye.fps >= MIN_BLINK_FPS, person);
         if (ev?.type === "taken") this.dispatchEvent(new CustomEvent("break:taken"));
         if (ev?.type === "due") this.dispatchEvent(new CustomEvent("break:due", { detail: { reason: ev.reason } }));
       }

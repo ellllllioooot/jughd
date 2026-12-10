@@ -650,6 +650,7 @@ export default function MonitorPage() {
           }
         >
           <BreakMessage due={breakDue} />
+          {breakDue === "move" && <ContentList records={rankByAlertMix(EXERCISES, alertMix).slice(0, 2)} />}
         </OwlGuide>
       );
     }

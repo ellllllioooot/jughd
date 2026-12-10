@@ -104,6 +104,16 @@ export const CHU_2014: Citation = {
   url: "https://pubmed.ncbi.nlm.nih.gov/24413278/",
 };
 
+export const THORP_2014: Citation = {
+  source: "thorp-2014",
+  reference:
+    'Thorp AA, Kingwell BA, Owen N, Dunstan DW, "Breaking up workplace sitting time with intermittent standing bouts improves fatigue and musculoskeletal discomfort in overweight/obese office workers," Occup Environ Med. 2014;71(11):765–771',
+  url: "https://pubmed.ncbi.nlm.nih.gov/25168375/",
+};
+
+/** Movement break (spec 003 §7): the study switched between sitting and standing every 30 minutes. */
+export const MOVE_BREAK = { seatedMinutes: 30, citation: THORP_2014 } as const;
+
 /** Eye metrics (spec 002). Distance is an estimate (see face.ts), so the nudge is experimental. */
 export const EYE = {
   /** eyestrain is greater at 50 cm than at 100 cm; preferred distances 51–99 cm */

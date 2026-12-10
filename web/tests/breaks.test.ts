@@ -18,12 +18,13 @@ function run(
   adv: BreakAdvisor,
   from: number,
   to: number,
-  frame: (t: number) => { away?: boolean; face?: FaceSample | null; blinks?: number; reliable?: boolean } = () => ({})
+  frame: (t: number) => { away?: boolean; face?: FaceSample | null; blinks?: number; reliable?: boolean; present?: boolean } = () => ({})
 ) {
   const out: (BreakEvent & { t: number })[] = [];
   for (let t = from; t < to; t += 50) {
     const f = frame(t);
-    const ev = adv.push(t, f.away ?? false, f.face === undefined ? face() : f.face, f.blinks ?? 0, f.reliable ?? false);
+    const fc = f.face === undefined ? face() : f.face;
+    const ev = adv.push(t, f.away ?? false, fc, f.blinks ?? 0, f.reliable ?? false, f.present ?? fc !== null);
     if (ev) out.push({ ...ev, t });
   }
   return out;
@@ -63,8 +64,43 @@ describe("eye breaks", () => {
     const back = run(adv, 20 * MIN + 100, 26 * MIN);
     expect(back.map((e) => [e.type, Math.round(e.t / 1000)])).toEqual([["due", 25 * 60]]);
     adv.dismiss(26 * MIN);
-    expect(run(adv, 26 * MIN, 45 * MIN)).toEqual([]);
+    // the 20-minute clock restarted; only the 30-minute sitting reminder comes up meanwhile
+    expect(run(adv, 26 * MIN, 45 * MIN).map((e) => [e.type, Math.round(e.t / MIN)])).toEqual([["due", 30]]);
     expect(adv.breaks).toBe(0);
+  });
+});
+
+describe("movement break (spec 003 §7)", () => {
+  it("suggests getting up after 30 minutes in the chair; looking away or talking does not reset it", () => {
+    const adv = new BreakAdvisor();
+    run(adv, 0, 20 * MIN + 100);
+    adv.dismiss(20 * MIN + 100); // the eye reminder
+    // turned to someone for a minute, still seated
+    run(adv, 20 * MIN + 100, 21 * MIN, () => ({ away: true, face: face({ yaw: 60 }) }));
+    const ev = run(adv, 21 * MIN, 31 * MIN);
+    expect(ev.map((e) => [e.type, "reason" in e ? e.reason : null, Math.round(e.t / MIN)])).toEqual([["due", "move", 30]]);
+  });
+
+  it("leaving the desk for 20 s resets it and counts as an eye break; a pose flicker does not", () => {
+    const adv = new BreakAdvisor();
+    run(adv, 0, 25 * MIN);
+    adv.dismiss(25 * MIN);
+    // 12 s gone, a 0.3 s flicker of someone in view, 8 s more gone
+    const t0 = 25 * MIN;
+    const gone = run(adv, t0, t0 + 21_000, (t) => ({ away: true, face: null, present: t >= t0 + 12_000 && t < t0 + 12_300 }));
+    expect(gone.map((e) => e.type)).toEqual(["taken"]);
+    // without the reset the sitting reminder would come 5 minutes from now (30 min seated)
+    expect(run(adv, t0 + 21_000, t0 + 19 * MIN)).toEqual([]);
+  });
+
+  it("'got it' without getting up asks again after another 30 minutes, the eye clock keeps running", () => {
+    const adv = new BreakAdvisor();
+    run(adv, 0, 20 * MIN + 100);
+    adv.dismiss(20 * MIN + 100);
+    run(adv, 20 * MIN + 100, 30 * MIN + 100); // move due at 30
+    adv.dismiss(30 * MIN + 100);
+    const ev = run(adv, 30 * MIN + 100, 41 * MIN);
+    expect(ev.map((e) => ("reason" in e ? e.reason : e.type))).toEqual(["interval"]); // 20 min after the eye dismiss
   });
 });
 

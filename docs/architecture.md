@@ -63,6 +63,11 @@ browser                                server (Docker: api, web, caddy)
    per-topic title and `silent: true`, because the page plays its own beep
    that follows the sound toggle. `manifest.webmanifest` makes the app
    installable, so notifications carry the app's name and icon.
+8. `breaks.ts` also suggests getting up: 30 minutes in view without leaving
+   the camera for 20 s (`MOVE_BREAK`, after Thorp 2014, where sitting and
+   standing switched every 30 minutes). Looking away while seated does not reset
+   it; a sub-second pose flicker while gone does not end the absence. "Got it"
+   asks again after another 30 minutes without touching the 20-20-20 clock.
 
 ## Auth
 
@@ -100,6 +105,7 @@ Every threshold and wellness record carries `citation {source, reference, url}`
 | `niosh-97-141` | shoulder/slouch thresholds, tips, exercises | DHHS (NIOSH) Publication No. 97-141, Musculoskeletal Disorders and Workplace Factors (1997) — https://www.cdc.gov/niosh/docs/97-141/ |
 | `rula-1993` | side-lean (LEAN) category, tip | McAtamney L, Corlett EN, "RULA: a survey method for the investigation of work-related upper limb disorders," Appl Ergon. 1993;24(2):91–99 — https://doi.org/10.1016/0003-6870(93)90080-S |
 | `aao-20-20-20` | 20-20-20 eye-break rule | American Academy of Ophthalmology, "Computers, Digital Devices, and Eye Strain" — https://www.aao.org/eye-health/tips-prevention/computer-usage |
+| `thorp-2014` | 30-minute movement break | Thorp AA, Kingwell BA, Owen N, Dunstan DW, "Breaking up workplace sitting time with intermittent standing bouts improves fatigue and musculoskeletal discomfort in overweight/obese office workers," Occup Environ Med. 2014;71(11):765–771 — https://pubmed.ncbi.nlm.nih.gov/25168375/ |
 
 Signal thresholds: θ_high = 0.10 (NECK/SHOULDER), 0.12 (SLOUCH), 10° (LEAN,
 a visibility heuristic: RULA scores any side-bend); θ_low =
