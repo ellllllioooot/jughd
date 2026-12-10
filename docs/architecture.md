@@ -57,6 +57,12 @@ browser                                server (Docker: api, web, caddy)
    hour, share of time per alerted category, eye breaks per hour. A trend is
    called only past a noise band. The dashboard shows the same for the latest
    session.
+7. Notifications are drawn by the OS; the page controls only their content.
+   `public/sw.js` shows them with the owl icon (`icons/owl-192.png`), a white
+   silhouette badge for Android's status bar (`icons/badge-96.png`), a
+   per-topic title and `silent: true`, because the page plays its own beep
+   that follows the sound toggle. `manifest.webmanifest` makes the app
+   installable, so notifications carry the app's name and icon.
 
 ## Auth
 

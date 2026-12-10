@@ -2,6 +2,9 @@
    Posture alerts are client-side — the page messages this worker and the
    notification shows regardless of tab focus. */
 
+const ICON = "/icons/owl-192.png";
+const BADGE = "/icons/badge-96.png"; // white silhouette: Android draws it in the status bar
+
 // an updated worker takes over at once instead of waiting for every tab to close
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -17,6 +20,11 @@ self.addEventListener("message", (event) => {
         tag: data.tag,
         dir: "rtl",
         lang: "fa",
+        icon: ICON,
+        badge: BADGE,
+        // the page plays its own beep when sound is on; the OS sound would double it or ignore the toggle
+        silent: data.silent === true,
+        timestamp: Date.now(),
         data: ask ? { clientKey: data.verdictFor } : undefined,
         actions: ask
           ? [
@@ -67,6 +75,8 @@ self.addEventListener("push", (event) => {
       body: payload.body,
       dir: "rtl",
       lang: "fa",
+      icon: ICON,
+      badge: BADGE,
     })
   );
 });

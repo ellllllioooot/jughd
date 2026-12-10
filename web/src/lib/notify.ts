@@ -58,10 +58,11 @@ export async function notifyUser(input: {
       body: input.body,
       tag: input.tag,
       verdictFor: input.verdictFor,
+      silent: true, // the beep below is the one sound, and it follows the sound toggle
     });
   } else if (Notification.permission === "granted") {
     // fallback: in-app notification (spec edge case: SW unavailable)
-    new Notification(input.title, { body: input.body, tag: input.tag });
+    new Notification(input.title, { body: input.body, tag: input.tag, icon: "/icons/owl-192.png", silent: true });
   }
   if (input.withSound !== false && soundEnabled()) playBeep();
 }

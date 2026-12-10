@@ -235,7 +235,7 @@ export default function MonitorPage() {
       engine.addEventListener("eye:too-close", () => {
         if (!sessionRef.current) return;
         void notifyUser({
-          title: "جغد",
+          title: "جغد: فاصله از صفحه",
           body: `خیلی به صفحه نزدیکی، کمتر از حدود ${fa(EYE.tooCloseCm)} سانت. یه کم برو عقب. (آزمایشی)`,
           tag: "eye-too-close",
         });
@@ -246,8 +246,8 @@ export default function MonitorPage() {
         setBreakDue(reason);
         if (document.hidden || !document.hasFocus()) {
           void notifyUser({
-            title: "جغد",
-            body: `${BREAK_COPY[reason].title} ${BREAK_COPY[reason].body}`,
+            title: `جغد: ${BREAK_COPY[reason].title}`,
+            body: BREAK_COPY[reason].body,
             tag: "eye-break",
           });
         }
@@ -283,7 +283,7 @@ export default function MonitorPage() {
         // in this tab the deck asks for the verdict; elsewhere the notification does
         if (document.hidden || !document.hasFocus()) {
           void notifyUser({
-            title: "جغد",
+            title: `جغد: ${CATEGORY_FA[alert.category]}`,
             body: `${ALERT_CUE_FA[alert.category]} درست گفتم؟`,
             tag: "posture-alert",
             verdictFor: alert.id,

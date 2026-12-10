@@ -1,0 +1,17 @@
+{
+  "name": "جغد: صاف بشین، من حواسم هست",
+  "short_name": "جغد",
+  "description": "جغد با دوربین لپ‌تاپ حواسش به نشستنت هست و وقتی قوز می‌کنی بهت می‌گه. تصویر از دستگاهت بیرون نمی‌ره.",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/monitor",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0f24",
+  "theme_color": "#0a0f24",
+  "icons": [
+    { "src": "/icons/owl-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/owl-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
