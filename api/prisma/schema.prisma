@@ -110,8 +110,8 @@ model SessionMinute {
   minute           Int // 0-based index since session start; (sessionId, minute) is the idempotency key
   startedAt        DateTime          @db.Timestamptz(3)
   monitoredSec     Int // person in frame and calibrated
-  goodSec          Int // every category below its recovery threshold
-  neckSec          Int // a category counts while at or above its recovery threshold; they can overlap
+  goodSec          Int // no category alerted
+  neckSec          Int // a category counts while alerted (held past sustain, not yet recovered); they can overlap
   shoulderSec      Int
   slouchSec        Int
   leanSec          Int               @default(0)

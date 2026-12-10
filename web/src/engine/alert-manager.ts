@@ -63,19 +63,25 @@ export class AlertManager {
     this.lastTs = timestampMs;
 
     if (!signals || !snapshot) {
+      // a deviation must be held without a break: coming back starts the clock over
+      for (const c of CATEGORIES) if (this.cats[c].mode === "PENDING") this.cats[c] = { mode: "OK" };
       this.setState("paused", null);
       return;
     }
 
     this.monitoredMs += dt;
+    // the interval since the last frame belongs to the posture held during it
+    if (this.alerted().length === 0) this.goodMs += dt;
 
-    let deviating: Category | null = null;
     for (const category of CATEGORIES) {
       const t = this.thresholds[category];
       const s = signals[category];
       const cat = this.cats[category];
 
-      if (s >= t.thetaLow && !deviating) deviating = category;
+      // back from a pause, a still-alerted category waits at least T_sustain before alerting again
+      if (this.state === "paused" && cat.mode === "ALERTED") {
+        cat.alertAt = Math.max(cat.alertAt, timestampMs - t.cooldownMs + t.sustainMs);
+      }
 
       if (cat.mode === "OK") {
         if (s >= t.thetaHigh) this.cats[category] = { mode: "PENDING", since: timestampMs };
@@ -96,9 +102,14 @@ export class AlertManager {
       }
     }
 
-    // good posture = every category below its recovery threshold
-    if (!deviating) this.goodMs += dt;
+    // bad posture = a deviation held long enough to alert, until it recovers; short moves never count
+    const deviating = this.alerted()[0] ?? null;
     this.setState(deviating ? "deviation" : "ok", deviating);
+  }
+
+  /** Categories alerted and not yet recovered. */
+  alerted(): Category[] {
+    return CATEGORIES.filter((c) => this.cats[c].mode === "ALERTED");
   }
 
   private emit(category: Category, timestampMs: number, snapshot: Landmark[]) {

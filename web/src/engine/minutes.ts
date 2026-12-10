@@ -1,8 +1,7 @@
 // Per-minute session data (spec 002 §2.3): one numbers-only record per monitored minute,
 // queued through the outbox. Pure and time-injected — tested in web/tests/minutes.test.ts.
 import { MIN_BLINK_FPS, type FaceSample } from "./face";
-import type { PostureSignals } from "./geometry";
-import { THRESHOLDS, type Category } from "./thresholds";
+import type { Category } from "./thresholds";
 
 export interface MinuteRecord {
   /** 0-based minute since the session started; with the session id it is the idempotency key */
@@ -41,7 +40,6 @@ const ZERO: EyeCounts = { blinks: 0, incompleteBlinks: 0, breaks: 0, yawns: 0, c
 
 const MINUTE_MS = 60_000;
 const MAX_GAP_MS = 1000; // a stalled tab must not book minutes of time to one frame
-const CATS: Category[] = ["NECK", "SHOULDER", "SLOUCH", "LEAN"];
 
 function median(xs: number[]): number | null {
   if (!xs.length) return null;
@@ -69,8 +67,11 @@ export class MinuteRecorder {
     private wallStart: number
   ) {}
 
-  /** Feed one frame; returns the finished minute when this frame starts a new one. */
-  push(t: number, signals: PostureSignals | null, face: FaceSample | null, counts: EyeCounts): MinuteRecord | null {
+  /**
+   * Feed one frame; returns the finished minute when this frame starts a new one.
+   * `alerted`: categories alerted and not yet recovered (AlertManager.alerted), null while paused.
+   */
+  push(t: number, alerted: Category[] | null, face: FaceSample | null, counts: EyeCounts): MinuteRecord | null {
     const index = Math.floor((t - this.t0) / MINUTE_MS);
     let done: MinuteRecord | null = null;
     if (index !== this.index) {
@@ -79,17 +80,11 @@ export class MinuteRecorder {
     }
     const dt = this.lastT === null ? 0 : Math.min(Math.max(0, t - this.lastT), MAX_GAP_MS);
     this.lastT = t;
-    if (signals) {
+    if (alerted) {
+      // same rule as the posture score: bad time is alerted time
       this.ms.monitored += dt;
-      let good = true;
-      for (const c of CATS) {
-        // same rule as the alert manager: a category is off while at or above its recovery threshold
-        if (signals[c] >= THRESHOLDS[c].thetaLow) {
-          this.ms[c] += dt;
-          good = false;
-        }
-      }
-      if (good) this.ms.good += dt;
+      for (const c of alerted) this.ms[c] += dt;
+      if (!alerted.length) this.ms.good += dt;
     }
     if (face) {
       this.faceFrames++;

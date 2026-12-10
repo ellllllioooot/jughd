@@ -305,15 +305,18 @@ function run(
 
 const HI = THRESHOLDS.NECK.thetaHigh;
 const LO = THRESHOLDS.NECK.thetaLow;
+const S = THRESHOLDS.NECK.sustainMs;
+const C = THRESHOLDS.NECK.cooldownMs;
+const bad = signals(HI * 1.2);
 
 describe("alert state machine (FR-006: sustain, hysteresis, cooldown)", () => {
   it("alerts only after T_sustain of continuous deviation", () => {
     const m = new AlertManager();
     const { alerts } = run(m, [
-      { t: 0, s: signals(HI * 1.2) },
-      { t: 1000, s: signals(HI * 1.2) },
-      { t: 2999, s: signals(HI * 1.2) },
-      { t: 3000, s: signals(HI * 1.2) },
+      { t: 0, s: bad },
+      { t: S / 2, s: bad },
+      { t: S - 1, s: bad },
+      { t: S, s: bad },
     ]);
     expect(alerts).toHaveLength(1);
     expect(alerts[0].category).toBe("NECK");
@@ -322,9 +325,9 @@ describe("alert state machine (FR-006: sustain, hysteresis, cooldown)", () => {
   it("does not alert when deviation recovers before T_sustain", () => {
     const m = new AlertManager();
     const { alerts } = run(m, [
-      { t: 0, s: signals(HI * 1.2) },
-      { t: 2500, s: signals(0) },
-      { t: 5000, s: signals(0) },
+      { t: 0, s: bad },
+      { t: S - 500, s: signals(0) },
+      { t: S + 5000, s: signals(0) },
     ]);
     expect(alerts).toHaveLength(0);
     expect(m.getState()).toBe("ok");
@@ -333,10 +336,10 @@ describe("alert state machine (FR-006: sustain, hysteresis, cooldown)", () => {
   it("hysteresis: θ_low recovery boundary keeps pending state between θ_low and θ_high", () => {
     const m = new AlertManager();
     const { alerts } = run(m, [
-      { t: 0, s: signals(HI * 1.2) },
+      { t: 0, s: bad },
       // dips below θ_high but stays above θ_low → still pending, timer continues
-      { t: 1500, s: signals(LO + 0.001) },
-      { t: 3000, s: signals(LO + 0.001) },
+      { t: S / 2, s: signals(LO + 0.001) },
+      { t: S, s: signals(LO + 0.001) },
     ]);
     expect(alerts).toHaveLength(1); // sustained the whole time
   });
@@ -344,22 +347,22 @@ describe("alert state machine (FR-006: sustain, hysteresis, cooldown)", () => {
   it("re-alerts only after recovery or cooldown", () => {
     const m = new AlertManager();
     const { alerts } = run(m, [
-      { t: 0, s: signals(HI * 1.2) },
-      { t: 3000, s: signals(HI * 1.2) }, // alert #1
-      { t: 45_000, s: signals(HI * 1.2) }, // still deviated, cooldown not passed
-      { t: 63_000, s: signals(HI * 1.2) }, // 60s after alert #1 → alert #2
+      { t: 0, s: bad },
+      { t: S, s: bad }, // alert #1
+      { t: S + C - 1, s: bad }, // still deviated, cooldown not passed
+      { t: S + C, s: bad }, // cooldown after alert #1 → alert #2
     ]);
     expect(alerts).toHaveLength(2);
   });
 
-  it("allows immediate re-alert after recovery", () => {
+  it("allows re-alert after recovery without waiting for the cooldown", () => {
     const m = new AlertManager();
     const { alerts } = run(m, [
-      { t: 0, s: signals(HI * 1.2) },
-      { t: 3000, s: signals(HI * 1.2) }, // alert #1
-      { t: 4000, s: signals(0) }, // recovery
-      { t: 8000, s: signals(HI * 1.2) },
-      { t: 11_000, s: signals(HI * 1.2) }, // alert #2 without cooldown
+      { t: 0, s: bad },
+      { t: S, s: bad }, // alert #1
+      { t: S + 1000, s: signals(0) }, // recovery
+      { t: S + 2000, s: bad },
+      { t: 2 * S + 2000, s: bad }, // alert #2 after a fresh sustain
     ]);
     expect(alerts).toHaveLength(2);
   });
@@ -368,7 +371,7 @@ describe("alert state machine (FR-006: sustain, hysteresis, cooldown)", () => {
     const m = new AlertManager();
     const { alerts } = run(m, [
       { t: 0, s: signals(0, HI * 1.2, 0) },
-      { t: 3000, s: signals(0, HI * 1.2, 0) },
+      { t: S, s: signals(0, HI * 1.2, 0) },
     ]);
     expect(alerts[0].category).toBe("SHOULDER");
     expect(alerts[0].reason).toBeTruthy();
@@ -376,19 +379,61 @@ describe("alert state machine (FR-006: sustain, hysteresis, cooldown)", () => {
   });
 });
 
+describe("doing something else is not bad posture (spec 003 §2)", () => {
+  it("reaching for something for a few seconds never alerts and costs no score", () => {
+    const m = new AlertManager();
+    const { alerts, states } = run(m, [
+      { t: 0, s: signals(0) },
+      { t: 1000, s: signals(HI * 4, HI * 4, HI * 4) },
+      { t: 9000, s: signals(HI * 4, HI * 4, HI * 4) },
+      { t: 10_000, s: signals(0) },
+    ]);
+    expect(alerts).toHaveLength(0);
+    expect(states).not.toContain("deviation");
+    expect(m.getStats().postureScore).toBe(100);
+  });
+
+  it("a pause (off task or away) restarts a pending deviation", () => {
+    const m = new AlertManager();
+    const { alerts } = run(m, [
+      { t: 0, s: bad },
+      { t: S - 2000, s: bad },
+      { t: S - 1000, s: null }, // turned to talk to someone
+      { t: S + 4000, s: bad },
+      { t: 2 * S, s: bad }, // 25 s of deviation in total, but only 16 s since coming back
+    ]);
+    expect(alerts).toHaveLength(0);
+  });
+
+  it("back from a long pause, a still-alerted category waits T_sustain before alerting again", () => {
+    const m = new AlertManager();
+    const back = S + 5 * 60_000;
+    const { alerts } = run(m, [
+      { t: 0, s: bad },
+      { t: S, s: bad }, // alert #1
+      { t: S + 1000, s: null }, // left the desk, cooldown runs out meanwhile
+      { t: back, s: bad },
+      { t: back + S - 1, s: bad },
+    ]);
+    expect(alerts).toHaveLength(1);
+    run(m, [{ t: back + S, s: bad }]);
+    expect(alerts).toHaveLength(2); // the first listener still hears it
+  });
+});
+
 describe("posture score timeline (SC-010)", () => {
-  it("score = share of monitored time in good posture", () => {
+  it("score = share of monitored time not spent in an alerted posture", () => {
     const m = new AlertManager();
     run(m, [
       { t: 0, s: signals(0) },
-      { t: 2000, s: signals(0) }, // 2s good
-      { t: 4000, s: signals(HI * 1.2) }, // 2s bad (below θ_low? no — above)
-      { t: 6000, s: signals(HI * 1.2) },
+      { t: 10_000, s: bad }, // 10 s good, then pending: not bad yet
+      { t: 10_000 + S, s: bad }, // alert: from here it is bad time
+      { t: 20_000 + S, s: bad }, // 10 s alerted
+      { t: 20_000 + S, s: signals(0) },
     ]);
     const stats = m.getStats();
-    expect(stats.monitoredMs).toBe(6000);
-    expect(stats.goodMs).toBe(2000);
-    expect(stats.postureScore).toBeCloseTo((2000 / 6000) * 100, 5);
+    expect(stats.monitoredMs).toBe(20_000 + S);
+    expect(stats.goodMs).toBe(10_000 + S);
   });
 
   it("paused time counts toward neither score nor monitoring", () => {
@@ -415,15 +460,18 @@ describe("posture score timeline (SC-010)", () => {
     expect(m.getStats().postureScore).toBe(100);
   });
 
-  it("emits deviation state with the deviating category", () => {
+  it("emits deviation state with the category once it alerts", () => {
     const m = new AlertManager();
     const seen: string[] = [];
     m.onStateChange((s, cat) => seen.push(`${s}:${cat ?? "-"}`));
     run(m, [
       { t: 0, s: null },
       { t: 100, s: signals(0) },
-      { t: 200, s: signals(HI * 1.2) },
+      { t: 200, s: bad },
+      { t: 200 + S / 2, s: bad },
     ]);
+    expect(seen).not.toContain("deviation:NECK");
+    run(m, [{ t: 200 + S, s: bad }]);
     expect(seen).toContain("deviation:NECK");
     expect(seen).toContain("paused:-");
   });

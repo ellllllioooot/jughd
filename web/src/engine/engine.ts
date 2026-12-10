@@ -23,6 +23,8 @@ const TARGET_SIZE = 640;
 const POSE_INTERVAL_MS = 200; // posture changes slowly: pose at ~5 fps, the face every frame
 const SMOOTHING_FRAMES = 9; // ≈0.45 s median window at 20 fps
 const CALIBRATION_MS = 2000;
+/** Away this long while still in frame = busy with something else; a glance is shorter. */
+const OFF_TASK_MS = 1500;
 
 export type EngineEventName =
   | "frame"
@@ -68,6 +70,7 @@ export class MonitorEngine extends EventTarget {
   private lastTick = 0;
   private delayedNotified = false;
   private wasPaused = true;
+  private awaySince: number | null = null;
   private stopped = false;
   private diag: { window: DiagWindow; sink: (row: DiagRow) => void } | null = null;
 
@@ -192,8 +195,15 @@ export class MonitorEngine extends EventTarget {
       }
       const lms = this.latest;
       const person = lms !== null && isPersonDetected(lms);
+      // without the face model, only leaving the desk counts as away
+      const away = this.faceOn ? face === null || lookingAway(face, this.baseline?.face?.pitch ?? null) : !person;
+      this.awaySince = away ? (this.awaySince ?? now) : null;
+      // at the desk but turned to something else (talking, reaching, looking around): posture is not
+      // judged. Looking down stays judged: that is neck flexion.
+      const offTask =
+        person && this.faceOn && !!this.baseline?.face && this.awaySince !== null && now - this.awaySince >= OFF_TASK_MS;
       let signals: PostureSignals | null = null;
-      if (lms && person && this.baseline) {
+      if (lms && person && this.baseline && !offTask) {
         this.recent.push(computeSignals(lms, this.baseline, this.aspect(), face));
         if (this.recent.length > SMOOTHING_FRAMES) this.recent.shift();
         signals = medianSignals(this.recent);
@@ -204,10 +214,8 @@ export class MonitorEngine extends EventTarget {
       }
       if (this.minutes) {
         const eye = this.eye.stats(); // counts before this frame
-        const done = this.minutes.push(now, signals, face, this.counts(eye));
+        const done = this.minutes.push(now, signals && this.alertManager.alerted(), face, this.counts(eye));
         if (done) this.dispatchEvent(new CustomEvent("minute", { detail: done }));
-        // without the face model, only leaving the desk can verify a break
-        const away = this.faceOn ? face === null || lookingAway(face, this.baseline?.face?.pitch ?? null) : !person;
         const ev = this.breaks.push(now, away, face, eye.blinks, eye.fps >= MIN_BLINK_FPS);
         if (ev?.type === "taken") this.dispatchEvent(new CustomEvent("break:taken"));
         if (ev?.type === "due") this.dispatchEvent(new CustomEvent("break:due", { detail: { reason: ev.reason } }));

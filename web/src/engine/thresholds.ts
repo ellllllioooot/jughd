@@ -42,7 +42,8 @@ export const RULA_1993: Citation = {
   url: "https://doi.org/10.1016/0003-6870(93)90080-S",
 };
 
-const SUSTAIN_MS = 3000;
+// long enough that reaching for something or turning to someone never alerts (spec 003 §2)
+const SUSTAIN_MS = 20_000;
 const COOLDOWN_MS = 60_000;
 
 function threshold(

@@ -117,7 +117,7 @@ export async function sweepStaleSessions(now: Date = new Date()) {
     const quota = await getQuota(s.userId, now);
     const elapsed = Math.floor((now.getTime() - s.startedAt.getTime()) / 1000);
     const durationSec = Math.min(elapsed, remainingSeconds(quota));
-    const alertCount = await prisma.postureAlert.count({ where: { sessionId: s.id } });
+    const alertCount = await prisma.postureAlert.count({ where: { sessionId: s.id, verdict: { not: "FALSE" } } });
     await prisma.monitoringSession.update({
       where: { id: s.id },
       data: {

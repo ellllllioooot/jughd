@@ -148,7 +148,7 @@ export default function MonitorPage() {
       endedAt: new Date().toISOString(),
       durationSec: Math.round(stats.monitoredMs / 1000),
       postureScore: Math.round(stats.postureScore * 100) / 100,
-      alertCount: alertsRef.current.length,
+      alertCount: alertsRef.current.filter((a) => a.verdict !== "FALSE").length, // false alarms are not your posture
     };
     // the server may end the session QUOTA_EXHAUSTED with the summary clamped to the remaining allowance (SC-005)
     void api
@@ -369,7 +369,7 @@ export default function MonitorPage() {
           endedAt: new Date().toISOString(),
           durationSec: Math.round(stats.monitoredMs / 1000),
           postureScore: Math.round(stats.postureScore * 100) / 100,
-          alertCount: alertsRef.current.length,
+          alertCount: alertsRef.current.filter((a) => a.verdict !== "FALSE").length, // false alarms are not your posture
         });
       };
       window.addEventListener("beforeunload", finalizeHandler.current);
@@ -653,6 +653,14 @@ export default function MonitorPage() {
         </OwlGuide>
       );
     }
+    if (posture.state === "paused" && personPresent) {
+      return (
+        <OwlGuide mood="sleep" say="off-task">
+          <strong>سرت گرم یه کار دیگه‌ست؟</strong>
+          <p>تا وقتی رو به مانیتور نیستی چیزی حساب نمی‌کنم. برگشتی سر کار، دوباره حواسم هست.</p>
+        </OwlGuide>
+      );
+    }
     if (posture.state === "paused") {
       return (
         <OwlGuide mood="sleep" say="paused">
@@ -692,7 +700,7 @@ export default function MonitorPage() {
           </div>
           <div className="stat">
             <dt className="stat-label">هشدار</dt>
-            <dd className="stat-value">{fa(alerts.length)}</dd>
+            <dd className="stat-value">{fa(alerts.filter((a) => a.verdict !== "FALSE").length)}</dd>
           </div>
         </dl>
         <Ribbon samples={samplesRef.current} marks={marksRef.current} />

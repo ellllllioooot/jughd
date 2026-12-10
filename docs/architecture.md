@@ -34,9 +34,15 @@ browser                                server (Docker: api, web, caddy)
      subtracting what a healthy recline explains (`L(1 − cos θ)` for a move
      back of `L sin θ`). Copy speaks of lost back support, not disc pressure.
 3. `alert-manager.ts` runs a state machine per category:
-   `OK → PENDING (≥θ_high) → ALERTED (after 3 s sustain)`, re-alert only after
-   recovery (`<θ_low = 0.7·θ_high`) or 60 s cooldown. Paused time (person
-   absent) counts toward neither the posture score nor quota.
+   `OK → PENDING (≥θ_high) → ALERTED (after 20 s sustain)`, re-alert only after
+   recovery (`<θ_low = 0.7·θ_high`) or 60 s cooldown. A deviation must be held
+   without a break, so reaching for something or turning to someone never
+   alerts. The posture score counts only ALERTED time as bad; PENDING time is
+   not charged. `engine.ts` pauses judging when the person is away or off task
+   (face missing or looking away for 1.5 s): a pause clears PENDING, and a
+   category still ALERTED waits a fresh sustain before it alerts again. Paused
+   time counts toward neither the posture score nor quota, and alerts the user
+   marks "false" are left out of the session's alert count.
 4. Alerts carry a 33-landmark **numeric** snapshot. `validation.ts` accepts
    only finite x/y/z + score 0–1 per landmark, `.strict()` — string, null, or
    base64/blob fields are rejected (400), never stripped. Schema has zero
@@ -85,5 +91,5 @@ Every threshold and wellness record carries `citation {source, reference, url}`
 
 Signal thresholds: θ_high = 0.10 (NECK/SHOULDER), 0.12 (SLOUCH), 10° (LEAN,
 a visibility heuristic: RULA scores any side-bend); θ_low =
-0.7·θ_high; sustain 3 s; cooldown 60 s. v1 feedback is pure labeling
+0.7·θ_high; sustain 20 s; cooldown 60 s. v1 feedback is pure labeling
 ("real"/"false") for a future data set — no machine-learning claims are made.
