@@ -111,6 +111,8 @@ the front camera (`facingMode: "user"`). Browsers without the Notification API,
 such as iPhone Safari outside a home-screen app, can still monitor: alerts stay in
 the tab, with sound.
 
+The booth checklist, test-data cleanup and open work are in `docs/expo.md`.
+
 ## Funnel events and the admin overview
 
 The tables already show calibrations, sessions and alerts. They cannot show the
