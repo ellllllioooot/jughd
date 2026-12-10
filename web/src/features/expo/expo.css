@@ -1,0 +1,189 @@
+/* Expo: the QR code's landing. The same night sky as sign-in, the offer in the middle,
+   and the owl's introduction as a popup: a bottom sheet on phones, a floating card on wider screens. */
+
+.expo {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-20) var(--gutter) var(--space-12);
+  text-align: center;
+  overflow: hidden;
+}
+
+.expo-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.expo-sky > i {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  opacity: 0.45;
+}
+.expo-sky > i:nth-child(3n) {
+  width: 3px;
+  height: 3px;
+  opacity: 0.7;
+}
+
+.expo-home {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-start: calc(var(--gutter) - var(--space-3));
+  font-weight: 800;
+  font-size: var(--text-lg);
+  color: var(--color-ink);
+}
+
+.expo-owl {
+  animation: rise var(--dur-slow) var(--ease-out) both;
+}
+
+.expo-title {
+  max-width: 14em;
+  font-size: var(--text-2xl);
+  line-height: 1.35;
+}
+
+.expo-lead {
+  max-width: 30em;
+  color: var(--color-ink-muted);
+}
+
+.expo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.expo-note {
+  margin-block-start: var(--space-6);
+}
+
+/* ---- the popup ---- */
+.expo-pop {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - var(--space-8));
+  margin: auto auto 0;
+  padding: var(--space-10) var(--gutter) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-border);
+  border-block-end: none;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  text-align: start;
+}
+.expo-pop[open] {
+  animation: expo-sheet-up var(--dur-slow) var(--ease-out);
+}
+.expo-pop::backdrop {
+  background: rgb(10 15 36 / 0.72);
+  backdrop-filter: blur(3px);
+}
+@keyframes expo-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.expo-pop-close {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+}
+
+.expo-gift {
+  justify-self: start;
+  align-self: flex-start;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-teal-deep);
+  font-weight: 700;
+}
+
+.expo-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.expo-names > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-3);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.expo-names svg {
+  color: var(--color-amber);
+}
+
+.expo-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.expo-laptop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.expo-dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-5);
+}
+.expo-dots > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+  transition: background-color var(--dur) var(--ease-out), width var(--dur) var(--ease-out);
+}
+.expo-dots > i[data-on] {
+  width: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--color-amber);
+}
+
+@media (min-width: 720px) {
+  .expo-title {
+    font-size: var(--text-3xl);
+  }
+  .expo-pop {
+    margin: auto;
+    padding: var(--space-10) var(--space-8) var(--space-6);
+    border-block-end: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+  .expo-pop[open] {
+    animation-name: expo-pop-rise;
+  }
+}
+@keyframes expo-pop-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}

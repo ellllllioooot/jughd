@@ -20,6 +20,8 @@ export interface User {
   username: string;
   tier: Tier;
   createdAt: string;
+  /** expo guest: no credentials, a lifetime allowance; signing out would lose the account */
+  guest: boolean;
   /** listed in the server's ADMIN_USERNAMES: sends diagnostics */
   admin: boolean;
 }
@@ -28,8 +30,24 @@ export interface Quota {
   usedSeconds: number;
   limitSeconds: number;
   periodStart: string;
-  periodEnd: string;
+  /** null for guests: their allowance never resets */
+  periodEnd: string | null;
   exhausted: boolean;
+}
+
+/** Device facts a guest signs up with (server: guestSchema, stored in User.deviceInfo). */
+export interface GuestDevice {
+  ua: string;
+  lang: string | null;
+  tz: string | null;
+  platform: string | null;
+  screenW: number;
+  screenH: number;
+  dpr: number;
+  cores: number | null;
+  memoryGb: number | null;
+  touchPoints: number;
+  gpu: string | null;
 }
 
 export interface Baseline {
@@ -155,6 +173,8 @@ export const api = {
     request<{ user: User }>("/auth/register", { method: "POST", body: JSON.stringify(body) }),
   login: (body: { emailOrUsername: string; password: string }) =>
     request<{ user: User }>("/auth/login", { method: "POST", body: JSON.stringify(body) }),
+  guest: (body: { source: string; device: GuestDevice }) =>
+    request<{ user: User }>("/auth/guest", { method: "POST", body: JSON.stringify(body) }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
   me: () => request<{ user: User; quota: Quota }>("/auth/me"),
   quota: () => request<Quota>("/quota"),

@@ -9,6 +9,7 @@ import "./app.css";
 
 const LandingPage = lazy(() => import("../features/landing/landing"));
 const AuthPage = lazy(() => import("../features/auth/auth-page"));
+const ExpoPage = lazy(() => import("../features/expo/expo"));
 const MonitorPage = lazy(() => import("../features/monitor/monitor"));
 const DashboardPage = lazy(() => import("../features/dashboard/dashboard"));
 
@@ -16,8 +17,8 @@ function Header() {
   const { user, logout, quota } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  // the auth sheet is its own scene with its own way home
-  if (pathname === "/login" || pathname === "/register") return null;
+  // the auth sheet and the expo welcome are their own scenes with their own way home
+  if (pathname === "/login" || pathname === "/register" || pathname === "/expo") return null;
   const usedPct = quota ? Math.min(100, (100 * quota.usedSeconds) / Math.max(1, quota.limitSeconds)) : 0;
   return (
     <header className="app-header">
@@ -43,15 +44,18 @@ function Header() {
                   </span>
                 </span>
               )}
-              <button
-                className="btn btn-ghost"
-                onClick={async () => {
-                  await logout();
-                  navigate("/", { replace: true });
-                }}
-              >
-                خروج
-              </button>
+              {/* a guest has no password: signing out would lose the account for good */}
+              {!user.guest && (
+                <button
+                  className="btn btn-ghost"
+                  onClick={async () => {
+                    await logout();
+                    navigate("/", { replace: true });
+                  }}
+                >
+                  خروج
+                </button>
+              )}
             </div>
           </>
         ) : (
@@ -86,6 +90,7 @@ export function App() {
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/register" element={<AuthPage mode="register" />} />
+              <Route path="/expo" element={<ExpoPage />} />
               <Route
                 path="/monitor"
                 element={

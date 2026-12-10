@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, type Quota, type User } from "../../lib/api";
+import { api, type GuestDevice, type Quota, type User } from "../../lib/api";
 
 interface AuthApi {
   user: User | null;
@@ -14,6 +14,7 @@ interface AuthApi {
   loading: boolean;
   login: (input: { emailOrUsername: string; password: string }) => Promise<void>;
   register: (input: { email: string; username: string; password: string }) => Promise<void>;
+  startGuest: (input: { source: string; device: GuestDevice }) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -58,6 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refresh]
   );
 
+  const startGuest = useCallback(
+    async (input: { source: string; device: GuestDevice }) => {
+      await api.guest(input);
+      await refresh();
+    },
+    [refresh]
+  );
+
   const logout = useCallback(async () => {
     await api.logout();
     setUser(null);
@@ -65,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, quota, loading, login, register, logout, refresh }}>
+    <AuthContext.Provider value={{ user, quota, loading, login, register, startGuest, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

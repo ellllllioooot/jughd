@@ -26,17 +26,17 @@ export async function ensureServiceWorker(): Promise<boolean> {
   }
 }
 
-/** Browser support gate (spec edge cases): webcam + notification API present. */
+/** Browser support gate (spec edge cases): a webcam is all monitoring needs. Without the
+    Notification API (iPhone Safari outside a home-screen app) alerts stay in-app with sound. */
 export function browserSupported(): boolean {
-  return (
-    !!navigator.mediaDevices?.getUserMedia &&
-    "Notification" in window &&
-    "serviceWorker" in navigator
-  );
+  return !!navigator.mediaDevices?.getUserMedia;
 }
+
+const canNotify = () => "Notification" in window;
 
 /** Asks once; call it inside a click handler (Firefox and Safari ignore it otherwise). */
 export function askNotificationPermission(): Promise<NotificationPermission> {
+  if (!canNotify()) return Promise.resolve("denied");
   return Notification.permission === "default"
     ? Notification.requestPermission()
     : Promise.resolve(Notification.permission);
@@ -51,7 +51,8 @@ export async function notifyUser(input: {
   verdictFor?: string;
 }) {
   const hasSW = await ensureServiceWorker();
-  if (hasSW && swRegistration?.active && Notification.permission === "granted") {
+  const granted = canNotify() && Notification.permission === "granted";
+  if (hasSW && swRegistration?.active && granted) {
     swRegistration.active.postMessage({
       type: "show-notification",
       title: input.title,
@@ -60,7 +61,7 @@ export async function notifyUser(input: {
       verdictFor: input.verdictFor,
       silent: true, // the beep below is the one sound, and it follows the sound toggle
     });
-  } else if (Notification.permission === "granted") {
+  } else if (granted) {
     // fallback: in-app notification (spec edge case: SW unavailable)
     new Notification(input.title, { body: input.body, tag: input.tag, icon: "/icons/owl-192.png", silent: true });
   }
@@ -92,7 +93,7 @@ export function unlockAudio() {
 /** Web Push subscription for server-initiated notices (quota warnings). */
 export async function subscribePush() {
   const key = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
-  if (!key || Notification.permission !== "granted") return;
+  if (!key || !canNotify() || Notification.permission !== "granted") return;
   const reg = await ensureServiceWorker();
   if (!reg || !swRegistration) return;
   const sub = await swRegistration.pushManager.subscribe({

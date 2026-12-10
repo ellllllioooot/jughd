@@ -209,7 +209,7 @@ export default function MonitorPage() {
       unlockAudio(); // user-gesture gate for audio (research §3)
       void ensureServiceWorker();
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 480 },
+        video: { width: 640, height: 480, facingMode: "user" },
       });
       const video = videoRef.current;
       if (!video) return;
@@ -358,7 +358,8 @@ export default function MonitorPage() {
       const quota = await api.quota().catch(() => null);
       const remaining = quota ? quota.limitSeconds - quota.usedSeconds : Infinity;
       if (remaining < 1800) {
-        setQuotaWarning(`کمتر از ${fa(Math.max(1, Math.round(remaining / 60)))} دقیقه از سهمیه‌ی این ماهت مونده.`);
+        const left = user?.guest ? "زمان پایشت" : "سهمیه‌ی این ماهت";
+        setQuotaWarning(`کمتر از ${fa(Math.max(1, Math.round(remaining / 60)))} دقیقه از ${left} مونده.`);
       }
 
       // categories you keep marking false alert a bit later; failing to fetch keeps the defaults
@@ -456,7 +457,7 @@ export default function MonitorPage() {
         <h1 className="visually-hidden">پایش وضعیت بدن</h1>
         <OwlGuide mood="shy" say="unsupported" size={88}>
           <strong>این مرورگر از پسش برنمیاد.</strong>
-          <p>برای پایش به دوربین و اعلان‌های مرورگر نیاز دارم. با کروم، فایرفاکس یا اج روی کامپیوتر بیا.</p>
+          <p>برای پایش به دوربین نیاز دارم و این مرورگر بهم نمی‌دش. با کروم، فایرفاکس یا اج بیا.</p>
         </OwlGuide>
       </main>
     );
@@ -464,7 +465,8 @@ export default function MonitorPage() {
 
   const notices: { id: string; text: string }[] = [];
   if (quotaWarning) notices.push({ id: "quota", text: quotaWarning });
-  if (notifyPerm === "denied") {
+  // no Notification API at all (iPhone Safari): nothing to unblock, the chip says it's off
+  if (notifyPerm === "denied" && "Notification" in window) {
     notices.push({
       id: "notify",
       text: "اعلان‌ها برای این سایت بسته‌ست، پس وقتی تو یه تب یا برنامه‌ی دیگه‌ای هشدارها رو نمی‌بینی. از آیکون قفل کنار آدرس سایت اعلان رو روشن کن.",
@@ -611,8 +613,12 @@ export default function MonitorPage() {
       if (quotaEnded) {
         return (
           <OwlGuide mood="sleep" say="quota-ended" actions={actions}>
-            <strong>سهمیه‌ی این ماهت تموم شد.</strong>
-            <p>خلاصه‌ی این جلسه ذخیره شده. از اول ماه بعد دوباره با هم شروع می‌کنیم.</p>
+            <strong>{user?.guest ? "زمان پایشت تموم شد." : "سهمیه‌ی این ماهت تموم شد."}</strong>
+            <p>
+              {user?.guest
+                ? "خلاصه‌ی این جلسه ذخیره شده و همه‌ی داده‌هات سر جاشه."
+                : "خلاصه‌ی این جلسه ذخیره شده. از اول ماه بعد دوباره با هم شروع می‌کنیم."}
+            </p>
           </OwlGuide>
         );
       }

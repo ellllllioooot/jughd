@@ -105,6 +105,12 @@ dashboard. Neither is used to sign anyone in. Sign-ups are limited to 30 a minut
 per IP, which behind Caddy is one shared bucket (see the `shortcut:` note in
 `api/src/routes/auth.ts`).
 
+The page lives in `web/src/features/expo/`. The owl explains Jughd in a few popups,
+then start creates the guest and opens `/monitor` for calibration. Phones ask for
+the front camera (`facingMode: "user"`). Browsers without the Notification API,
+such as iPhone Safari outside a home-screen app, can still monitor: alerts stay in
+the tab, with sound.
+
 ## Funnel events and the admin overview
 
 The tables already show calibrations, sessions and alerts. They cannot show the
