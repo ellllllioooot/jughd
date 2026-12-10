@@ -6,10 +6,8 @@ the admin overview).
 
 ## Before the event
 
-- Print `assets/banner-print.pdf`. If you use an illustrated Nano Banana version
-  instead, paste the real `assets/qr.svg` over whatever QR the image model drew
-  (`assets/prompt.md` has the steps), then scan the printed proof with an iPhone and
-  an Android phone before the full run.
+- Print `assets/banner-print.pdf` (specs in `assets/README.md`). Scan a printed
+  proof of the QR with an iPhone and an Android phone before the full run.
 - The QR opens `https://jughd.vanafast.com:2087/expo`. The app is served on 2087
   because another service owns 443 on that server, so keep 2087 working for as long
   as the banner is in use.

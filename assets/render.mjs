@@ -57,66 +57,122 @@ function glyph(g) {
 </svg>`;
 }
 
-// fixed sparse sky, [x%, y mm, r mm, opacity]: kept out of the text column's middle
-const STARS = [
-  [8, 70, 4, 0.7], [22, 40, 2.5, 0.5], [41, 95, 3, 0.4], [63, 55, 2.5, 0.6], [80, 30, 3.5, 0.5], [92, 110, 4, 0.7],
-  [6, 300, 3, 0.5], [94, 360, 3, 0.4], [10, 560, 2.5, 0.4], [90, 620, 4, 0.6], [5, 1000, 3, 0.4], [95, 1120, 2.5, 0.5],
-  [4, 2250, 3, 0.4], [93, 1980, 3.5, 0.5], [4, 2560, 3, 0.5], [30, 2720, 2.5, 0.4], [55, 2650, 4, 0.6],
-  [75, 2780, 3, 0.5], [90, 2620, 2.5, 0.4],
-];
+// the poster's light palette: paper body, navy bands, the app's navy, teal and amber as accents
+const P = {
+  paper: "#f7f4ee", card: "#efe9dd", rule: "#d6cebd", ink: "#121a3a", muted: "#4a5378",
+  navy: C.bg, teal: "#1d6b66", cream: C.ink, creamMuted: "#b9bfd6",
+};
 
 const qrSvg = await QRCode.toString(URL_QR, {
-  type: "svg", errorCorrectionLevel: "H", margin: 4, color: { dark: C.bg, light: C.ink },
+  type: "svg", errorCorrectionLevel: "H", margin: 4, color: { dark: P.ink, light: "#ffffff" },
 });
 
 const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
+const posterGlyph = (g) => glyph(g).replaceAll(C.amber, P.teal);
+
+const INDICATORS = [
+  [GLYPHS.neck, "جلو آمدن سر نسبت به شانه‌ها"],
+  [GLYPHS.shoulder, "گرد یا نامتقارن شدن شانه‌ها"],
+  [GLYPHS.slouch, "قوز کردن یا سُر خوردن در صندلی"],
+  [GLYPHS.lean, "کج شدن کل بدن به یک طرف"],
+];
+const STEPS = [
+  ["کالیبراسیون شخصی", "وضعیت درستِ خود کاربر، مرجع مقایسه می‌شود."],
+  ["تخمین نقاط بدن", `مدل BlazePose، ${fa(33)} نقطه‌ی کلیدی بدن را تخمین می‌زند.`],
+  ["تحلیل هندسی", "زاویه‌ها و فاصله‌ها با مرجع شخصی مقایسه می‌شوند."],
+  ["هشدار و بازخورد", "هر هشدار دلیلش را می‌گوید و با بازخورد کاربر تنظیم می‌شود."],
+];
 
 const banner = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>جغد: بنر نمایشگاه</title>
 <style>
 @font-face { font-family: Vazirmatn; src: url("${FONT}"); font-weight: 100 900; }
 @page { size: 700mm 2900mm; margin: 0; }
-* { box-sizing: border-box; margin: 0; }
-html, body { background: ${C.bg}; }
-.banner { position: relative; width: 700mm; height: 2900mm; overflow: hidden; color: ${C.ink};
-  font-family: Vazirmatn; text-align: center; line-height: 1.6;
-  background: linear-gradient(${C.bg} 55%, ${C.surface}); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-.star { position: absolute; border-radius: 50%; background: ${C.ink}; }
-.col { position: absolute; top: 110mm; inset-inline: 60mm; display: flex; flex-direction: column; align-items: center; }
-.owl { width: 330mm; height: 330mm; }
-.word { font-size: 200mm; font-weight: 800; line-height: 1.15; }
-h1 { font-size: 80mm; font-weight: 800; line-height: 1.3; margin-top: 40mm; }
-.lead { font-size: 36mm; color: ${C.muted}; margin-top: 18mm; }
-.scan { font-size: 40mm; font-weight: 700; color: ${C.teal}; margin-top: 50mm; margin-bottom: 26mm; }
-.qr-card { background: ${C.ink}; border-radius: 26mm; padding: 12mm; box-shadow: 0 0 0 7mm ${C.tealDeep}; }
-.qr-card svg { display: block; width: 360mm; height: 360mm; }
-.gift { font-size: 36mm; font-weight: 800; margin-top: 34mm; background: ${C.tealDeep}; border-radius: 999px; padding: 6mm 22mm; line-height: 1.5; white-space: nowrap; }
-h2 { font-size: 48mm; font-weight: 800; line-height: 1.35; margin-top: 80mm; }
-.sub { font-size: 29mm; color: ${C.muted}; margin-top: 10mm; }
-.names { display: grid; grid-template-columns: 1fr 1fr; gap: 16mm; width: 100%; margin-top: 26mm; padding: 0; list-style: none; }
-.names li { background: ${C.surface2}; border-radius: 22mm; padding: 16mm 10mm; display: flex; flex-direction: column; align-items: center; gap: 8mm; font-size: 36mm; font-weight: 700; line-height: 1.3; }
-.names svg { width: 80mm; height: 80mm; }
-.privacy { display: flex; align-items: center; gap: 18mm; text-align: start; margin-top: 64mm; }
-.privacy svg { width: 120mm; height: 120mm; flex: none; }
-.privacy strong { display: block; font-size: 38mm; font-weight: 800; line-height: 1.35; }
-.privacy p { font-size: 27mm; color: ${C.muted}; margin-top: 6mm; }
-.note { font-size: 24mm; color: ${C.muted}; margin-top: 30mm; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: ${P.paper}; }
+.banner { width: 700mm; height: 2900mm; overflow: hidden; display: flex; flex-direction: column;
+  background: ${P.paper}; color: ${P.ink}; font-family: Vazirmatn; line-height: 1.6;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+header { background: ${P.navy}; color: ${P.cream}; text-align: center; padding: 56mm 40mm 44mm;
+  border-bottom: 9mm solid ${P.teal}; }
+header .owl { width: 140mm; height: 140mm; margin: 0 auto; }
+header .word { font-size: 120mm; font-weight: 800; line-height: 1.1; margin-top: 4mm; }
+header h1 { font-size: 38mm; font-weight: 700; line-height: 1.4; margin-top: 8mm; }
+header .tag { font-size: 24mm; color: ${P.creamMuted}; margin-top: 6mm; }
+header .en { direction: ltr; font-size: 15mm; letter-spacing: 0.14em; color: ${P.creamMuted}; margin-top: 16mm; }
+main { flex: 1; padding: 0 52mm; display: flex; flex-direction: column; }
+section { margin-top: 44mm; }
+h2 { display: flex; align-items: center; gap: 14mm; font-size: 40mm; font-weight: 800; line-height: 1.3; }
+h2 .n { flex: none; width: 58mm; height: 58mm; border-radius: 3mm; background: ${P.navy}; color: ${P.cream};
+  font-size: 32mm; display: grid; place-items: center; line-height: 1; }
+h2::after { content: ""; flex: 1; height: 1.2mm; background: ${P.rule}; }
+p { font-size: 24mm; color: ${P.muted}; }
+section > p { margin-top: 14mm; text-align: justify; }
+.trial { margin-top: 44mm; border: 3mm solid ${P.ink}; border-radius: 6mm; padding: 26mm 30mm 24mm;
+  text-align: center; background: #fff; }
+.trial .label { display: inline-block; font-size: 22mm; font-weight: 700; color: ${P.teal};
+  border: 1.6mm solid ${P.teal}; border-radius: 3mm; padding: 1mm 12mm; }
+.trial h2 { justify-content: center; font-size: 42mm; margin-top: 8mm; }
+.trial h2::after { display: none; }
+.trial svg { display: block; width: 260mm; height: 260mm; margin: 12mm auto 0; }
+.trial .scan { font-size: 24mm; margin-top: 6mm; }
+.trial .gift { font-size: 27mm; font-weight: 800; color: ${P.ink}; margin-top: 6mm; }
+.trial .url { direction: ltr; font-size: 18mm; letter-spacing: 0.04em; margin-top: 4mm; }
+ol { list-style: none; margin-top: 18mm; }
+ol li { position: relative; padding-inline-start: 62mm; min-height: 50mm; }
+ol li + li { margin-top: 12mm; }
+ol li::before { content: attr(data-n); position: absolute; inset-inline-start: 0; top: 2mm; width: 44mm; height: 44mm;
+  border-radius: 50%; border: 2mm solid ${P.teal}; color: ${P.teal}; font-size: 24mm; font-weight: 800;
+  display: grid; place-items: center; line-height: 1; }
+ol li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 21mm; top: 50mm; bottom: -14mm;
+  width: 1.2mm; background: ${P.rule}; }
+ol strong { display: block; font-size: 27mm; font-weight: 800; line-height: 1.5; }
+ol p { font-size: 22mm; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; margin-top: 18mm; list-style: none; }
+.grid li { background: ${P.card}; border-radius: 5mm; padding: 16mm 14mm 14mm; text-align: center; }
+.grid svg { width: 56mm; height: 56mm; }
+.grid strong { display: block; font-size: 27mm; font-weight: 800; line-height: 1.4; margin-top: 2mm; }
+.grid p { font-size: 20mm; line-height: 1.5; margin-top: 2mm; }
+.privacy { margin-top: 14mm; border-inline-start: 4mm solid ${P.teal}; padding-inline-start: 20mm; }
+.privacy p { text-align: justify; }
+footer { background: ${P.navy}; color: ${P.creamMuted}; text-align: center; padding: 26mm 50mm 70mm; font-size: 20mm; line-height: 1.6; margin-top: 44mm; }
+footer strong { color: ${P.cream}; font-weight: 700; }
 </style></head><body><div class="banner">
-${STARS.map(([x, y, r, o]) => `<i class="star" style="left:${x}%;top:${y}mm;width:${r * 2}mm;height:${r * 2}mm;opacity:${o}"></i>`).join("")}
-<div class="col">
+<header>
   <div class="owl">${owl()}</div>
   <div class="word">جغد</div>
-  <h1>حواسم به نشستنت هست.</h1>
-  <p class="lead">با دوربین لپ‌تاپ یا گوشیت. وقتی قوز کنی یا سرت بره جلو، بهت می‌گم و دلیلشم می‌گم.</p>
-  <p class="scan">با دوربین گوشیت اسکن کن</p>
-  <div class="qr-card">${qrSvg}</div>
-  <p class="gift">${fa(120)} ساعت پایش رایگان، بدون ثبت‌نام.</p>
-  <h2>هر هشدار دلیلش رو می‌گه.</h2>
-  <p class="sub">فقط نمی‌گم بد نشستی. اسم همون چیزی رو می‌برم که کج شده:</p>
-  <ul class="names">${Object.values(GLYPHS).map((g) => `<li>${glyph(g)}${g.fa}</li>`).join("")}</ul>
-  <div class="privacy">${owl("shy")}<div><strong>تصویرت پیش خودت می‌مونه.</strong>
-    <p>تشخیص کامل توی مرورگر خودت انجام می‌شه و هیچ عکس یا فیلمی جایی نمی‌ره.</p></div></div>
-  <p class="note">جغد ابزار پزشکی نیست. اگه درد داری، با پزشک حرف بزن.</p>
-</div>
+  <h1>سامانه‌ی پایش هوشمند وضعیت نشستن</h1>
+  <p class="tag">بر پایه‌ی بینایی ماشین، با پردازش کامل روی دستگاه کاربر</p>
+  <p class="en">JUGHD · ON-DEVICE POSTURE MONITORING</p>
+</header>
+<main>
+  <section>
+    <h2><span class="n">${fa(1)}</span>معرفی</h2>
+    <p>نشستن طولانی پشت رایانه با سرِ جلوآمده یا شانه‌های گرد، معمولاً تا پیش از بروز درد دیده نمی‌شود. جغد با دوربین لپ‌تاپ یا تلفن همراه، وضعیت نشستن را در طول کار پایش می‌کند و هر انحراف پایدار را همراه با دلیل آن اعلام می‌کند.</p>
+  </section>
+  <section>
+    <h2><span class="n">${fa(2)}</span>شاخص‌های پایش</h2>
+    <ul class="grid">${INDICATORS.map(([g, d]) => `<li>${posterGlyph(g)}<strong>${g.fa}</strong><p>${d}</p></li>`).join("")}</ul>
+  </section>
+  <div class="trial">
+    <span class="label">نسخه‌ی آزمایشی</span>
+    <h2>همین حالا امتحان کنید</h2>
+    ${qrSvg}
+    <p class="scan">کد را با دوربین تلفن همراه اسکن کنید.</p>
+    <p class="gift">${fa(120)} ساعت استفاده‌ی رایگان، بدون نیاز به ثبت‌نام</p>
+    <p class="url">jughd.vanafast.com:2087/expo</p>
+  </div>
+  <section>
+    <h2><span class="n">${fa(3)}</span>روش کار</h2>
+    <ol>${STEPS.map(([t, d], i) => `<li data-n="${fa(i + 1)}"><strong>${t}</strong><p>${d}</p></li>`).join("")}</ol>
+  </section>
+  <section>
+    <h2><span class="n">${fa(4)}</span>حریم خصوصی</h2>
+    <div class="privacy"><p>پردازش تصویر به‌طور کامل در مرورگر کاربر انجام می‌شود. هیچ تصویر یا ویدئویی ارسال یا ذخیره نمی‌شود و تنها داده‌های عددی، مانند مختصات نقاط بدن و خلاصه‌ی هر جلسه، نگهداری می‌شود.</p></div>
+  </section>
+</main>
+<footer>
+  <p><strong>جغد ابزار تشخیص یا درمان پزشکی نیست.</strong> در صورت درد یا ناراحتی، با پزشک مشورت کنید.</p>
+</footer>
 </div></body></html>`;
 
 // horizontal lockup, as in the app header: owl, then the wordmark (RTL)
@@ -133,7 +189,7 @@ writeFileSync(join(OUT, "owl.svg"), owl());
 writeFileSync(join(OUT, "qr.svg"), qrSvg);
 for (const [k, g] of Object.entries(GLYPHS)) writeFileSync(join(OUT, "glyphs", `${k}.svg`), glyph(g));
 await QRCode.toFile(join(OUT, "qr.png"), URL_QR, {
-  errorCorrectionLevel: "H", margin: 4, width: 4096, color: { dark: C.bg, light: C.ink },
+  errorCorrectionLevel: "H", margin: 4, width: 4096, color: { dark: P.ink, light: "#ffffff" },
 });
 
 const browser = await chromium.launch({ channel: "chrome" });
@@ -168,10 +224,10 @@ const bp = await open(banner, { width: W, height: H }, 100 / 96);
 writeFileSync(join(OUT, "banner-print.pdf"), await bp.pdf({ width: "700mm", height: "2900mm", printBackground: true, pageRanges: "1" }));
 writeFileSync(join(OUT, "banner-100dpi.png"), await bp.screenshot());
 const cmFromBottom = (y) => ((2900 - (y * 700) / W) / 10).toFixed(0);
-const qr = await bp.locator(".qr-card").boundingBox();
-const note = await bp.locator(".note").boundingBox();
+const qr = await bp.locator(".trial svg").boundingBox();
+const note = await bp.locator("main").boundingBox();
 console.log(`QR card ${((qr.width * 700) / W / 10).toFixed(1)} cm wide, centre ${cmFromBottom(qr.y + qr.height / 2)} cm above the bottom edge`);
-console.log(`last line of text ends ${cmFromBottom(note.y + note.height)} cm above the bottom edge`);
+console.log(`body content ends ${cmFromBottom(note.y + note.height)} cm above the bottom edge`);
 const ref = await open(banner, { width: W, height: H }, 1000 / W);
 writeFileSync(join(OUT, "banner-reference.png"), await ref.screenshot());
 await browser.close();
