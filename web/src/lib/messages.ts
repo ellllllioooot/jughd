@@ -23,6 +23,7 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   USERNAME_TAKEN: "این نام کاربری رو یکی دیگه برداشته. یه اسم دیگه امتحان کن.",
   INVALID_CREDENTIALS: "ایمیل، نام کاربری یا رمز درست نیست.",
   UNAUTHORIZED: "اول باید وارد حسابت بشی.",
+  FORBIDDEN: "این بخش فقط برای ادمین‌هاست.",
   NOT_FOUND: "اینو پیدا نکردم.",
   NO_BASELINE: "هنوز حالت اولیه‌تو ثبت نکردی.",
   QUOTA_EXHAUSTED: "سهمیه‌ی این ماهت تموم شده.",

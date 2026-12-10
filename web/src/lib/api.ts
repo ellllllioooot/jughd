@@ -128,6 +128,7 @@ export type ApiErrorCode =
   | "USERNAME_TAKEN"
   | "INVALID_CREDENTIALS"
   | "UNAUTHORIZED"
+  | "FORBIDDEN"
   | "NOT_FOUND"
   | "NO_BASELINE"
   | "QUOTA_EXHAUSTED"
@@ -230,4 +231,49 @@ export const api = {
   pushUnsubscribe: (endpoint: string) =>
     request<void>("/push/subscribe", { method: "DELETE", body: JSON.stringify({ endpoint }) }),
   globalStats: () => request<GlobalStats>("/stats/global"),
+  adminOverview: (days: number, source: string) =>
+    request<AdminOverview>(`/admin/overview?days=${days}${source ? `&source=${encodeURIComponent(source)}` : ""}`),
 };
+
+type Count<K extends string> = { [P in K]: string } & { count: number };
+
+/** GET /admin/overview: expo guests only; see api/src/services/admin-service.ts. */
+export interface AdminOverview {
+  range: { since: string | null; source: string | null };
+  totals: { guests: number; registered: number };
+  sources: { source: string; guests: number }[];
+  visitors: { opened: number; tapped: number; introSteps: { step: number; visitors: number }[] };
+  funnel: Count<"key">[];
+  stuck: Count<"key">[];
+  minutes: Count<"bucket">[];
+  usage: {
+    monitoredSec: number;
+    sessions: number;
+    medianMinutes: number | null;
+    share: Record<"good" | "neck" | "shoulder" | "slouch" | "lean", number> | null;
+  };
+  alerts: { category: AlertCategory; total: number; real: number; false: number; perHour: number | null }[];
+  notify: Count<"key">[];
+  devices: {
+    device: string;
+    guests: number;
+    calibrated: number;
+    session: number;
+    loadMs: number | null;
+    gpu: number | null;
+    fps: number | null;
+  }[];
+  daily: { day: string; scans: number; guests: number }[];
+  recent: {
+    id: string;
+    createdAt: string;
+    lastAt: string;
+    source: string | null;
+    device: string;
+    stuck: string;
+    monitoredSec: number;
+    sessions: number;
+    alerts: number;
+    falseAlerts: number;
+  }[];
+}

@@ -140,6 +140,10 @@ only and computes everything per request in `api/src/services/admin-service.ts`:
   share and frames per second from the `engine_perf` event.
 - a daily table and the last 100 guests.
 
+The page is `/admin` (`web/src/features/admin/`), linked as آمار in the header
+for admins only; anyone else lands on the dashboard. It refreshes every minute
+and has range buttons (all, 24 h, 7 d, 30 d) and a booth filter.
+
 ## Error envelope
 
 `{"error": {"code", "message"}}` with codes `VALIDATION_ERROR`, `EMAIL_TAKEN`,

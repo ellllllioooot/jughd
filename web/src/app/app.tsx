@@ -12,6 +12,7 @@ const AuthPage = lazy(() => import("../features/auth/auth-page"));
 const ExpoPage = lazy(() => import("../features/expo/expo"));
 const MonitorPage = lazy(() => import("../features/monitor/monitor"));
 const DashboardPage = lazy(() => import("../features/dashboard/dashboard"));
+const AdminPage = lazy(() => import("../features/admin/admin"));
 
 function Header() {
   const { user, logout, quota } = useAuth();
@@ -32,6 +33,7 @@ function Header() {
             <nav className="app-nav" aria-label="بخش‌ها">
               <NavLink to="/monitor">پایش</NavLink>
               <NavLink to="/dashboard">داشبورد</NavLink>
+              {user.admin && <NavLink to="/admin">آمار</NavLink>}
             </nav>
             <div className="app-header-end">
               {quota && (
@@ -104,6 +106,14 @@ export function App() {
                 element={
                   <RequireAuth>
                     <DashboardPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <RequireAuth>
+                    <AdminPage />
                   </RequireAuth>
                 }
               />
