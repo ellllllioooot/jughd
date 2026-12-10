@@ -43,7 +43,22 @@ export class AlertManager {
   private alertListeners: ((e: AlertEvent) => void)[] = [];
   private stateListeners: ((s: PostureState, category: Category | null) => void)[] = [];
 
-  constructor(private thresholds: Record<Category, CategoryThreshold> = THRESHOLDS) {}
+  private thresholds: Record<Category, CategoryThreshold>;
+
+  constructor(private base: Record<Category, CategoryThreshold> = THRESHOLDS) {
+    this.thresholds = base;
+  }
+
+  /** Personal sensitivity (spec 003 §3): factors only raise θ, so never below the cited value. */
+  setSensitivity(factors: Partial<Record<Category, number>>) {
+    this.thresholds = Object.fromEntries(
+      CATEGORIES.map((c) => {
+        const k = Math.min(1.5, Math.max(1, factors[c] ?? 1));
+        const t = this.base[c];
+        return [c, { ...t, thetaHigh: t.thetaHigh * k, thetaLow: t.thetaLow * k }];
+      })
+    ) as Record<Category, CategoryThreshold>;
+  }
 
   onAlert(cb: (e: AlertEvent) => void) {
     this.alertListeners.push(cb);

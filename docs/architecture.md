@@ -91,5 +91,9 @@ Every threshold and wellness record carries `citation {source, reference, url}`
 
 Signal thresholds: θ_high = 0.10 (NECK/SHOULDER), 0.12 (SLOUCH), 10° (LEAN,
 a visibility heuristic: RULA scores any side-bend); θ_low =
-0.7·θ_high; sustain 20 s; cooldown 60 s. v1 feedback is pure labeling
-("real"/"false") for a future data set — no machine-learning claims are made.
+0.7·θ_high; sustain 20 s; cooldown 60 s. Feedback ("real"/"false") feeds one
+rule, not a model: `GET /alerts/sensitivity` looks at a user's last 20 answered
+alerts per category (30 days, at least 5); a false share over 50% multiplies that
+category's θ by 1.25, over 75% by 1.5. Factors only raise θ, so a threshold never
+drops below its cited value. The same answers are the labelled data set for a
+future on-device classifier (Constitution IV); no machine-learning claims are made.

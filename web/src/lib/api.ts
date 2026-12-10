@@ -187,6 +187,7 @@ export const api = {
     request<{ items: Session[]; nextCursor: string | null }>(
       `/sessions?limit=${limit}${cursor ? `&cursor=${cursor}` : ""}`
     ),
+  alertSensitivity: () => request<{ factors: Partial<Record<AlertCategory, number>> }>("/alerts/sensitivity"),
   getSession: (id: string) =>
     request<{ session: Session; alerts: Alert[] }>(`/sessions/${id}`),
   dashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),

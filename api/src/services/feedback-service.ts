@@ -46,6 +46,26 @@ export async function addAlerts(userId: string, sessionId: string, alerts: Alert
   return { stored, ids };
 }
 
+const CATEGORIES = ["NECK", "SHOULDER", "SLOUCH", "LEAN"] as const;
+
+/** Personal sensitivity (spec 003 §3): a category you keep marking FALSE alerts later.
+    Factors only raise thresholds, so they never go below the cited values. */
+export async function sensitivity(userId: string, now = new Date()) {
+  const since = new Date(now.getTime() - 30 * 86_400_000);
+  const factors = {} as Record<(typeof CATEGORIES)[number], number>;
+  for (const category of CATEGORIES) {
+    const answered = await prisma.postureAlert.findMany({
+      where: { userId, category, verdict: { not: "UNCONFIRMED" }, occurredAt: { gte: since } },
+      orderBy: { occurredAt: "desc" },
+      take: 20,
+      select: { verdict: true },
+    });
+    const share = answered.length >= 5 ? answered.filter((a) => a.verdict === "FALSE").length / answered.length : 0;
+    factors[category] = share > 0.75 ? 1.5 : share > 0.5 ? 1.25 : 1;
+  }
+  return factors;
+}
+
 /** Verdict is terminal: UNCONFIRMED → REAL|FALSE. */
 export async function setVerdict(
   userId: string,

@@ -308,6 +308,10 @@ export class MonitorEngine extends EventTarget {
     return this.breaks.breaks;
   }
 
+  setSensitivity(factors: Partial<Record<Category, number>>) {
+    this.alertManager.setSensitivity(factors);
+  }
+
   getStats() {
     return this.alertManager.getStats();
   }

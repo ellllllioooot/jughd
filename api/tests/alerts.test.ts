@@ -19,10 +19,10 @@ async function makeSession(agent: Agent) {
   return created.body.session.id as string;
 }
 
-function alertPayload(clientKey: string, offsetSec = 0) {
+function alertPayload(clientKey: string, offsetSec = 0, category = "NECK") {
   return {
     clientKey,
-    category: "NECK",
+    category,
     occurredAt: new Date(Date.now() + offsetSec * 1000).toISOString(),
     landmarksSnapshot: fakeLandmarks(),
   };
@@ -147,5 +147,27 @@ describe("alerts & verdicts (contracts/api.md, FR-007/FR-017)", () => {
       .send({ verdict: "REAL" });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("relaxes only a category the user keeps marking false, after enough answers (spec 003 §3)", async () => {
+    const agent = newAgent();
+    await registerUser(agent);
+    const sessionId = await makeSession(agent);
+    const answer = async (category: string, verdicts: string[]) => {
+      const keys = verdicts.map(() => crypto.randomUUID());
+      const res = await agent
+        .post(`/api/v1/sessions/${sessionId}/alerts`)
+        .send({ alerts: keys.map((k) => alertPayload(k, 0, category)) });
+      for (const [i, k] of keys.entries()) {
+        await agent.patch(`/api/v1/alerts/${res.body.ids[k]}/verdict`).send({ verdict: verdicts[i] });
+      }
+    };
+    await answer("NECK", ["FALSE", "FALSE", "FALSE", "FALSE", "FALSE", "REAL"]); // 83% false
+    await answer("SHOULDER", ["FALSE", "FALSE", "FALSE", "FALSE", "REAL", "REAL"]); // 67% false
+    await answer("SLOUCH", ["FALSE", "FALSE", "FALSE", "FALSE"]); // too few answers
+
+    const res = await agent.get("/api/v1/alerts/sensitivity");
+    expect(res.status).toBe(200);
+    expect(res.body.factors).toEqual({ NECK: 1.5, SHOULDER: 1.25, SLOUCH: 1, LEAN: 1 });
   });
 });

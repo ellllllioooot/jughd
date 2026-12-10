@@ -476,3 +476,15 @@ describe("posture score timeline (SC-010)", () => {
     expect(seen).toContain("paused:-");
   });
 });
+
+describe("personal sensitivity (spec 003 §3)", () => {
+  it("a relaxed category needs a bigger deviation, and factors never go below the cited θ", () => {
+    const m = new AlertManager();
+    m.setSensitivity({ NECK: 1.5, SHOULDER: 0.5 });
+    const { alerts } = run(m, [
+      { t: 0, s: signals(HI * 1.2, HI * 1.2) },
+      { t: S, s: signals(HI * 1.2, HI * 1.2) },
+    ]);
+    expect(alerts.map((a) => a.category)).toEqual(["SHOULDER"]); // NECK 1.2·θ < 1.5·θ; SHOULDER clamped to 1
+  });
+});

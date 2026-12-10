@@ -52,6 +52,7 @@ video bytes.** Contract tests assert this on every route.
 | `PATCH /sessions/:id/end` | `{endedAt, durationSec, postureScore, alertCount}` | `200 {session}` | server clamps values (data-model rules); sets `COMPLETED` or `QUOTA_EXHAUSTED` |
 | `POST /sessions/:id/alerts` | `{alerts: [{clientKey, category, occurredAt, landmarksSnapshot}]}` | `200 {stored: n, ids: {clientKey: id}}` | idempotent batch upsert (outbox flush) |
 | `PATCH /alerts/:id/verdict` | `{verdict: "REAL" \| "FALSE"}` | `200 {alert}` | terminal; `409 ALREADY_VERIFIED` if repeated with different verdict |
+| `GET /alerts/sensitivity` | — | `200 {factors: {NECK, SHOULDER, SLOUCH, LEAN}}` | per-category θ multiplier 1, 1.25 or 1.5 from the last 20 answered alerts in 30 days (min 5); spec 003 §3 |
 | `GET /sessions?cursor&limit` | — | `200 {items: [{session}], nextCursor}` | newest first |
 | `GET /sessions/:id` | — | `200 {session, alerts: [{alert}]}` | owner-only (404 otherwise) |
 

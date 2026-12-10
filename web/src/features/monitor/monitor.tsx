@@ -4,7 +4,7 @@ import { MonitorEngine, type LiveReading } from "../../engine/engine";
 import type { EyeStats } from "../../engine/face";
 import type { BreakReason } from "../../engine/breaks";
 import type { AlertEvent, PostureState, TimelineStats } from "../../engine/alert-manager";
-import { EYE, type Category } from "../../engine/thresholds";
+import { CATEGORIES, EYE, type Category } from "../../engine/thresholds";
 import { api, type Session } from "../../lib/api";
 import { toPersianError } from "../../lib/errors";
 import { ALERT_CUE_FA, CATEGORY_FA } from "../../lib/messages";
@@ -74,6 +74,7 @@ export default function MonitorPage() {
   const [soundOn, setSoundOn] = useState(soundEnabled);
   const [session, setSession] = useState<Session | null>(null);
   const [quotaWarning, setQuotaWarning] = useState<string | null>(null);
+  const [relaxed, setRelaxed] = useState<Category[]>([]);
   const [quotaEnded, setQuotaEnded] = useState(false);
   const [backgroundDelayed, setBackgroundDelayed] = useState(false);
   const [finalStats, setFinalStats] = useState<TimelineStats | null>(null);
@@ -346,6 +347,11 @@ export default function MonitorPage() {
         setQuotaWarning(`کمتر از ${fa(Math.max(1, Math.round(remaining / 60)))} دقیقه از سهمیه‌ی این ماهت مونده.`);
       }
 
+      // categories you keep marking false alert a bit later; failing to fetch keeps the defaults
+      const factors = (await api.alertSensitivity().catch(() => null))?.factors ?? {};
+      engine.setSensitivity(factors);
+      setRelaxed(CATEGORIES.filter((c) => (factors[c] ?? 1) > 1));
+
       const { session: created } = await api.createSession({ baselineId });
       engine.resetStats();
       samplesRef.current = [];
@@ -388,6 +394,7 @@ export default function MonitorPage() {
     setFinalEye(null);
     setQuotaEnded(false);
     setQuotaWarning(null);
+    setRelaxed([]);
     setBackgroundDelayed(false);
     setLive(null);
     setThanks(null);
@@ -446,6 +453,12 @@ export default function MonitorPage() {
     notices.push({
       id: "notify",
       text: "اعلان‌ها برای این سایت بسته‌ست، پس وقتی تو یه تب یا برنامه‌ی دیگه‌ای هشدارها رو نمی‌بینی. از آیکون قفل کنار آدرس سایت اعلان رو روشن کن.",
+    });
+  }
+  if (relaxed.length > 0) {
+    notices.push({
+      id: "relaxed",
+      text: `چند بار گفتی هشدار ${relaxed.map((c) => `«${CATEGORY_FA[c]}»`).join("، ")} الکی بوده، برای همین این جلسه یه کم دیرتر بهش گیر می‌دم.`,
     });
   }
   if (backgroundDelayed) {
