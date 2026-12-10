@@ -59,7 +59,7 @@ sessionsRouter.get("/", requireAuth, async (req, res, next) => {
   try {
     const { cursor, limit } = listSessionsSchema.parse(req.query);
     const { items, nextCursor } = await listSessions(req.user!.id, cursor, limit);
-    res.json({ items: items.map(publicSession), nextCursor });
+    res.json({ items: items.map((s) => ({ ...publicSession(s), totals: s.totals })), nextCursor });
   } catch (err) {
     next(err);
   }

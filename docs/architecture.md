@@ -51,6 +51,12 @@ browser                                server (Docker: api, web, caddy)
    UUIDs and replays them idempotently (exponential backoff) when online.
    Sessions finalize via `fetch(..., {keepalive: true})` on unload; the server
    sweep completes anything still ACTIVE after 2 h.
+6. After a session ends and the outbox has flushed, `compare.tsx` lists the last
+   sessions (each with the sums of its minute rows) and compares this one with
+   the previous session and the average of up to 5 before it: score, alerts per
+   hour, share of time per alerted category, eye breaks per hour. A trend is
+   called only past a noise band. The dashboard shows the same for the latest
+   session.
 
 ## Auth
 

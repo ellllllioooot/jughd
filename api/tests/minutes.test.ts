@@ -45,6 +45,18 @@ describe("session minutes (spec 002 §2.1–2.2)", () => {
     expect(await prisma.sessionMinute.count({ where: { sessionId: id } })).toBe(3);
   });
 
+  it("lists each session with the sums of its minutes (spec 003 §4)", async () => {
+    const agent = newAgent();
+    await registerUser(agent);
+    const id = await startSession(agent);
+    await agent.post(`/api/v1/sessions/${id}/minutes`).send({ minutes: [minute(0), { ...minute(1), leanSec: 5, eyeBreaks: 1 }] });
+    const empty = await startSession(agent);
+    const res = await agent.get("/api/v1/sessions");
+    const byId = Object.fromEntries(res.body.items.map((s: { id: string; totals: unknown }) => [s.id, s.totals]));
+    expect(byId[id]).toEqual({ monitoredSec: 116, neckSec: 24, shoulderSec: 0, slouchSec: 12, leanSec: 5, eyeBreaks: 1 });
+    expect(byId[empty]).toBeNull();
+  });
+
   it("rejects another user's session, extra keys and inconsistent numbers", async () => {
     const owner = newAgent();
     await registerUser(owner);

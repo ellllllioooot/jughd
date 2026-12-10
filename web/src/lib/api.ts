@@ -50,6 +50,16 @@ export interface Session {
   alertCount: number;
   postureScore: number;
   status: SessionStatus;
+  totals?: SessionTotals | null; // list only: sums of the minute rows, null before any minute (spec 003 §4)
+}
+
+export interface SessionTotals {
+  monitoredSec: number;
+  neckSec: number;
+  shoulderSec: number;
+  slouchSec: number;
+  leanSec: number;
+  eyeBreaks: number;
 }
 
 export interface Alert {

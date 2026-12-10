@@ -38,7 +38,26 @@ export async function listSessions(userId: string, cursor: string | undefined, l
   });
   const items = rows.slice(0, limit);
   const nextCursor = rows.length > limit ? encodeCursor(items[items.length - 1]) : null;
-  return { items, nextCursor };
+  // per-session sums of the minute rows, for the session-to-session comparison (spec 003 §4)
+  const sums = await prisma.sessionMinute.groupBy({
+    by: ["sessionId"],
+    where: { sessionId: { in: items.map((s) => s.id) } },
+    _sum: { monitoredSec: true, neckSec: true, shoulderSec: true, slouchSec: true, leanSec: true, eyeBreaks: true },
+  });
+  const totals = new Map(
+    sums.map((g) => [
+      g.sessionId,
+      {
+        monitoredSec: g._sum.monitoredSec ?? 0,
+        neckSec: g._sum.neckSec ?? 0,
+        shoulderSec: g._sum.shoulderSec ?? 0,
+        slouchSec: g._sum.slouchSec ?? 0,
+        leanSec: g._sum.leanSec ?? 0,
+        eyeBreaks: g._sum.eyeBreaks ?? 0,
+      },
+    ])
+  );
+  return { items: items.map((s) => ({ ...s, totals: totals.get(s.id) ?? null })), nextCursor };
 }
 
 export async function getSessionWithAlerts(userId: string, id: string) {

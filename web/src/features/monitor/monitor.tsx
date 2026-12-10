@@ -10,6 +10,7 @@ import { toPersianError } from "../../lib/errors";
 import { ALERT_CUE_FA, CATEGORY_FA } from "../../lib/messages";
 import { EXERCISES, rankByAlertMix } from "../../content";
 import { ContentList } from "../dashboard/insights";
+import { SessionCompare } from "../dashboard/compare";
 import {
   askNotificationPermission,
   browserSupported,
@@ -75,6 +76,7 @@ export default function MonitorPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [quotaWarning, setQuotaWarning] = useState<string | null>(null);
   const [relaxed, setRelaxed] = useState<Category[]>([]);
+  const [comparedId, setComparedId] = useState<string | null>(null);
   const [quotaEnded, setQuotaEnded] = useState(false);
   const [backgroundDelayed, setBackgroundDelayed] = useState(false);
   const [finalStats, setFinalStats] = useState<TimelineStats | null>(null);
@@ -141,7 +143,7 @@ export default function MonitorPage() {
     if (!engine || !session) return;
     const lastMinute = engine.endMinutes();
     if (lastMinute) enqueue({ type: "minute", sessionId: session.id, minute: lastMinute });
-    void flush(); // queued alerts/verdicts/minutes first (FR-007)
+    const flushed = flush(); // queued alerts/verdicts/minutes first (FR-007)
     const stats = engine.getStats();
     setFinalStats(stats);
     setFinalEye(engine.getEyeStats());
@@ -155,7 +157,11 @@ export default function MonitorPage() {
     void api
       .endSession(session.id, summary)
       .then(({ session: ended }) => setQuotaEnded(ended.status === "QUOTA_EXHAUSTED"))
-      .catch(() => finalizeSession(session.id, summary));
+      .catch(() => finalizeSession(session.id, summary))
+      // compare once the last minutes are in; a flush already running may predate the last minute
+      .then(() => flushed)
+      .then(() => flush())
+      .finally(() => setComparedId(session.id));
     setPhase("ended");
     stopKeepalive();
     stopOutbox();
@@ -395,6 +401,7 @@ export default function MonitorPage() {
     setQuotaEnded(false);
     setQuotaWarning(null);
     setRelaxed([]);
+    setComparedId(null);
     setBackgroundDelayed(false);
     setLive(null);
     setThanks(null);
@@ -716,6 +723,7 @@ export default function MonitorPage() {
             <dd className="stat-value">{fa(alerts.filter((a) => a.verdict !== "FALSE").length)}</dd>
           </div>
         </dl>
+        {comparedId && <SessionCompare sessionId={comparedId} heading="h3" />}
         <Ribbon samples={samplesRef.current} marks={marksRef.current} />
 
         {cats.length === 0 ? (

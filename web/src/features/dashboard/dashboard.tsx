@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Owl } from "../../design/owl";
+import { SessionCompare } from "./compare";
 import { HealthPanel } from "./health";
 import { HistoryList } from "./history";
 import { AdvicePanel, InsightsPanel, useInsights } from "./insights";
@@ -20,6 +21,7 @@ export default function DashboardPage() {
           شروع جلسه
         </Link>
       </header>
+      <SessionCompare />
       <QuotaPanel />
       <InsightsPanel summary={insights.summary} error={insights.error} />
       <HealthPanel />
