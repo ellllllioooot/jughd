@@ -94,4 +94,14 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   }
 }
 
+/** Sets req.user when a valid session cookie is present; anonymous requests pass through. */
+export function optionalAuth(req: Request, res: Response, next: NextFunction) {
+  void requireAuth(req, res, () => next());
+}
+
+/** After requireAuth: only usernames listed in ADMIN_USERNAMES. */
+export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
+  next(config.adminUsernames.includes(req.user!.username) ? undefined : new ApiError(403, "FORBIDDEN", "admins only"));
+}
+
 export { COOKIE as SESSION_COOKIE, timingSafeEqual };

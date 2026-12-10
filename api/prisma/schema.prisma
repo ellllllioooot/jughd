@@ -157,3 +157,19 @@ model PushSubscription {
 
   @@index([userId])
 }
+
+// Product funnel (expo QR and onboarding): steps the other tables can't see, such as the expo page
+// opening, the camera prompt, or the model loading. No FK to User: anonymous visitors log
+// steps before an account exists, and deleting a user leaves harmless rows.
+model FunnelEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  visitorId String   @db.Uuid // random id from the browser's localStorage: links pre-signup steps to the guest
+  userId    String?  @db.Uuid // set when the request carries a session cookie
+  name      String   @db.VarChar(32)
+  data      Json? // flat numbers and short strings only (constitution I)
+  at        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([at])
+  @@index([userId])
+  @@index([visitorId])
+}

@@ -89,6 +89,20 @@ Logout deletes the row (immediate revocation).
 
 410/404 on push delivery deletes the row (dead subscription cleanup).
 
+### FunnelEvent
+
+| Field | Type | Rules |
+|-------|------|-------|
+| id | uuid | PK |
+| visitorId | uuid | random id from the browser's localStorage, indexed; links pre-signup steps to the guest |
+| userId | uuid? | set when the request carries a session cookie, indexed; no FK (anonymous rows exist) |
+| name | text | one of `EVENT_NAMES` (expo_open, intro_step, start_tap, camera_ok, camera_error, engine_ready, engine_error, engine_perf, calibrate_fail, notify_perm) |
+| data | json? | flat object, ≤12 keys; numbers, strings ≤64, booleans or null (no images) |
+| at | timestamptz | indexed |
+
+Product funnel steps the other tables cannot see. Read only by the admin overview.
+Deleting a user does not delete their events: clean them up by `visitorId`.
+
 ### Derived (no table)
 
 - **UsageQuota** = `SUM(MonitoringSession.durationSec)` for the user's calendar
@@ -135,3 +149,4 @@ User.tier:
 - `Alert (clientKey)` unique — idempotent outbox flushes
 - `AuthSession (userId)`, `PushSubscription (userId)`
 - `User (fingerprint)`: device classes on the admin dashboard
+- `FunnelEvent (at)`, `(userId)`, `(visitorId)`: admin overview ranges and joins

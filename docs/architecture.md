@@ -105,12 +105,41 @@ dashboard. Neither is used to sign anyone in. Sign-ups are limited to 30 a minut
 per IP, which behind Caddy is one shared bucket (see the `shortcut:` note in
 `api/src/routes/auth.ts`).
 
+## Funnel events and the admin overview
+
+The tables already show calibrations, sessions and alerts. They cannot show the
+steps before those: the expo page opening, the camera prompt, the pose model
+loading. The browser reports these to `POST /events` as `FunnelEvent` rows, from
+a fixed list of names (`EVENT_NAMES` in `api/src/lib/validation.ts`) with a flat
+`data` object of at most 12 numbers or short strings. Each row carries a random
+`visitorId` from localStorage, which links the scan and intro steps to the guest
+created later; the server adds `userId` when a session cookie comes along. No FK
+to `User`, so anonymous rows can exist and a deleted user leaves harmless rows.
+Rate limits: 60 a minute per visitor, 3000 a minute overall.
+
+`GET /admin/overview?days=&source=` answers only for usernames listed in
+`ADMIN_USERNAMES` (`requireAdmin`, else `403 FORBIDDEN`). It covers expo guests
+only and computes everything per request in `api/src/services/admin-service.ts`:
+
+- the funnel: started, camera, engine, calibrated, session, 5+ minutes monitored,
+  returned on a later day. A later table row counts as proof of the earlier
+  steps even when the browser's event never arrived.
+- where each guest stopped (`stuckAt`): the first step they did not pass, with
+  camera errors split by their DOMException name.
+- QR scans, start taps and how far visitors read the intro popups, per booth
+  `source`, so a booth whose visitors only scanned still shows up.
+- monitored minutes in buckets, posture share by category, alerts per category
+  with false-alarm counts, notification answers.
+- per device class: guests, calibrated, had a session, model load time, GPU
+  share and frames per second from the `engine_perf` event.
+- a daily table and the last 100 guests.
+
 ## Error envelope
 
 `{"error": {"code", "message"}}` with codes `VALIDATION_ERROR`, `EMAIL_TAKEN`,
 `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `UNAUTHORIZED`, `NOT_FOUND`,
-`NO_BASELINE`, `QUOTA_EXHAUSTED`, `ALREADY_VERIFIED`, `RATE_LIMITED`,
-`INTERNAL` — every code mapped to Persian copy (`web/src/lib/messages.ts`,
+`FORBIDDEN`, `NO_BASELINE`, `QUOTA_EXHAUSTED`, `ALREADY_VERIFIED`,
+`RATE_LIMITED`, `INTERNAL` — every code mapped to Persian copy (`web/src/lib/messages.ts`,
 asserted by `web/tests/copy.test.ts`).
 
 ## Citations appendix (constitution III)

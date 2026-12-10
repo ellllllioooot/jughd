@@ -95,6 +95,13 @@ Server-initiated pushes use VAPID; posture alerts themselves are local
 |---------------|---------|----------|-------|
 | `GET /stats/global` | — | `200 {users, sessions, monitoredHours, alerts}` | anonymized totals, 60s cache; no auth |
 
+### Funnel events & admin
+
+| Method & Path | Request | Response | Notes |
+|---------------|---------|----------|-------|
+| `POST /events` | `{visitorId: uuid, name, data?}` | `204` | auth optional (ties the row to the user when a cookie is sent). `name` ∈ expo_open, intro_step, start_tap, camera_ok, camera_error, engine_ready, engine_error, engine_perf, calibrate_fail, notify_perm. `data`: ≤12 flat keys, values number, string ≤64, boolean or null; numbers and short text only (constitution I). 60/min per visitor, 3000/min overall → `429 RATE_LIMITED` |
+| `GET /admin/overview?days=&source=` | `days` 0 (all) to 3650, `source` `[a-z0-9-]{1,32}` | `200 AdminOverview` | `401` without a session, `403 FORBIDDEN` unless the username is in `ADMIN_USERNAMES`. Expo guests only: funnel, where each guest stopped, minutes, posture share, alerts, notification permission, devices, daily counts, last 100 guests. Shape: `web/src/lib/api.ts` `AdminOverview` |
+
 ## Client-Side Contracts (not HTTP)
 
 - **Detection engine → UI**: events `calibrated`, `posture:ok`, `posture:deviation

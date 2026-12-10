@@ -168,3 +168,33 @@ export const listSessionsSchema = z.object({
   cursor: z.string().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+// product funnel steps (admin dashboard): a fixed list, so the table can't fill with free text
+export const EVENT_NAMES = [
+  "expo_open", // the expo page opened (QR scan)
+  "intro_step", // a popup step was shown: {step}
+  "start_tap", // tapped start on the expo page
+  "camera_ok",
+  "camera_error", // {error}: the DOMException name
+  "engine_ready", // the pose model loaded: {model, poseDelegate, faceDelegate, loadMs, camW, camH}
+  "engine_error",
+  "engine_perf", // device speed over the first 30 s: {fps, tickP95, poseMs, faceMs, personFrac}
+  "calibrate_fail",
+  "notify_perm", // {perm}: the notification prompt's answer
+] as const;
+
+export const eventSchema = z
+  .object({
+    visitorId: z.string().uuid(),
+    name: z.enum(EVENT_NAMES),
+    data: z
+      .record(z.string().max(32), z.union([z.number().finite(), z.string().max(64), z.boolean(), z.null()]))
+      .refine((d) => Object.keys(d).length <= 12, "too many fields")
+      .optional(),
+  })
+  .strict();
+
+export const adminOverviewQuery = z.object({
+  days: z.coerce.number().int().min(0).max(3650).default(0), // 0 = everything
+  source: z.string().regex(/^[a-z0-9-]{1,32}$/).optional(),
+});
