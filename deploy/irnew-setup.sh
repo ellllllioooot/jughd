@@ -10,7 +10,9 @@ export DEBIAN_FRONTEND=noninteractive
 if [ -f /tmp/jughd-deploy.tgz ]; then
   echo "== unpack new code"
   mkdir -p /opt/jughd/api /opt/jughd/web
-  rm -rf /opt/jughd/api/src /opt/jughd/api/prisma /opt/jughd/web/dist
+  rm -rf /opt/jughd/api/src /opt/jughd/api/prisma
+  # an api-only archive keeps the deployed web app (grep without -q: no SIGPIPE under pipefail)
+  if tar -tzf /tmp/jughd-deploy.tgz | grep '^web/dist/' >/dev/null; then rm -rf /opt/jughd/web/dist; fi
   tar -xzf /tmp/jughd-deploy.tgz -C /opt/jughd
   rm -f /tmp/jughd-deploy.tgz
 fi
@@ -109,8 +111,9 @@ cat > /etc/caddy/Caddyfile <<EOF
 }
 
 # port 80: Let's Encrypt HTTP-01 challenges (handled before routes), everything else to HTTPS
+# on :$HTTPS_PORT, which Cloudflare proxies with no Origin Rule (bare 443 hits backpack: 525)
 http://$DOMAIN {
-	redir https://$DOMAIN{uri} 308
+	redir https://$DOMAIN:$HTTPS_PORT{uri} 308
 }
 
 $DOMAIN {
