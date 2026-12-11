@@ -28,6 +28,15 @@ export function StageBadge({ posture }: { posture: Posture }) {
       </span>
     );
   }
+  // held but not alerted yet: named at once, outlined until it counts
+  if (posture.state === "warning" && posture.category) {
+    return (
+      <span className="chip chip-warn stage-badge">
+        <CategoryGlyph category={posture.category} size={20} />
+        {CATEGORY_FA[posture.category]}
+      </span>
+    );
+  }
   if (posture.state === "ok") return <span className="chip chip-ok stage-badge">وضعیتت خوبه</span>;
   return <span className="chip stage-badge">منتظرتم</span>;
 }

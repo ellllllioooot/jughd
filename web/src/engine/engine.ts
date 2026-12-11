@@ -3,6 +3,7 @@
 import { PoseClient, defaultModel, type LoadStage, type PoseModel, type VisionInfo } from "./pose";
 import { MinuteRecorder, type EyeCounts, type MinuteRecord } from "./minutes";
 import { BreakAdvisor, headTurned, lookingAway } from "./breaks";
+import { LearnedPosture, type Example } from "./learned";
 import { DiagWindow, type DiagRow } from "./diag";
 import { EyeMonitor, MIN_BLINK_FPS, type EyeStats, type FaceSample } from "./face";
 import {
@@ -30,6 +31,7 @@ export type EngineEventName =
   | "frame"
   | "calibrated"
   | "posture:ok"
+  | "posture:warning"
   | "posture:deviation"
   | "alert"
   | "paused"
@@ -71,6 +73,7 @@ export class MonitorEngine extends EventTarget {
   private delayedNotified = false;
   private wasPaused = true;
   private turnedSince: number | null = null;
+  private learned: LearnedPosture | null = null;
   private stopped = false;
   private diag: { window: DiagWindow; sink: (row: DiagRow) => void } | null = null;
 
@@ -144,7 +147,7 @@ export class MonitorEngine extends EventTarget {
       if (state === "ok") {
         this.dispatchEvent(new CustomEvent("posture:ok"));
       } else {
-        this.dispatchEvent(new CustomEvent("posture:deviation", { detail: { category } }));
+        this.dispatchEvent(new CustomEvent(`posture:${state}`, { detail: { category } }));
       }
     });
   }
@@ -204,7 +207,8 @@ export class MonitorEngine extends EventTarget {
       const offTask = this.turnedSince !== null && now - this.turnedSince >= OFF_TASK_MS;
       let signals: PostureSignals | null = null;
       if (lms && person && this.baseline && !offTask) {
-        this.recent.push(computeSignals(lms, this.baseline, this.aspect(), face));
+        const raw = computeSignals(lms, this.baseline, this.aspect(), face);
+        this.recent.push(this.learned ? this.learned.apply(raw, lms, this.baseline.landmarks) : raw);
         if (this.recent.length > SMOOTHING_FRAMES) this.recent.shift();
         signals = medianSignals(this.recent);
         this.alertManager.push(signals, now, lms);
@@ -310,6 +314,12 @@ export class MonitorEngine extends EventTarget {
 
   setSensitivity(factors: Partial<Record<Category, number>>) {
     this.alertManager.setSensitivity(factors);
+  }
+
+  /** Train the per-user model on answered alerts; returns the categories it learned. */
+  learn(examples: Example[]): Category[] {
+    this.learned = new LearnedPosture(examples);
+    return this.learned.categories;
   }
 
   getStats() {

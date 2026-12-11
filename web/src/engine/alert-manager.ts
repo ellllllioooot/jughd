@@ -12,7 +12,8 @@ export interface AlertEvent {
   reason: string; // geometric reason, shown to the user (SC-003)
 }
 
-export type PostureState = "ok" | "deviation" | "paused";
+// warning = a deviation is being held but has not alerted yet: shown at once, never scored
+export type PostureState = "ok" | "warning" | "deviation" | "paused";
 
 type CatState =
   | { mode: "OK" }
@@ -26,7 +27,7 @@ export interface TimelineStats {
 }
 
 const REASONS: Record<Category, string> = {
-  NECK: "گردن رو به جلو خم شده است",
+  NECK: "سر به جلو، پایین یا به سمت شانه خم شده است",
   SHOULDER: "شانه‌ها گرد یا نامتقارن شده‌اند",
   SLOUCH: "تنه به جلو خم شده یا روی صندلی پایین سُر خورده است",
   LEAN: "کل بالاتنه به یک طرف خم شده است",
@@ -127,7 +128,8 @@ export class AlertManager {
 
     // bad posture = a deviation held long enough to alert, until it recovers; short moves never count
     const deviating = this.alerted()[0] ?? null;
-    this.setState(deviating ? "deviation" : "ok", deviating);
+    const slipping = CATEGORIES.find((c) => this.cats[c].mode === "PENDING") ?? null;
+    this.setState(deviating ? "deviation" : slipping ? "warning" : "ok", deviating ?? slipping);
   }
 
   /** Categories alerted and not yet recovered. */

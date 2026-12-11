@@ -382,6 +382,12 @@ label[for] {
   font-weight: 700;
 }
 
+.chip-warn {
+  border-color: var(--color-amber);
+  color: var(--color-amber);
+  font-weight: 700;
+}
+
 /* ---- switch ---- */
 
 .switch {

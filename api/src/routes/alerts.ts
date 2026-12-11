@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { verdictSchema } from "../lib/validation";
 import { requireAuth } from "../lib/session";
-import { publicAlert, sensitivity, setVerdict } from "../services/feedback-service";
+import { examples, publicAlert, sensitivity, setVerdict } from "../services/feedback-service";
 
 export const alertsRouter = Router();
 
@@ -18,6 +18,14 @@ alertsRouter.patch("/:id/verdict", requireAuth, async (req, res, next) => {
 alertsRouter.get("/sensitivity", requireAuth, async (req, res, next) => {
   try {
     res.json({ factors: await sensitivity(req.user!.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+alertsRouter.get("/examples", requireAuth, async (req, res, next) => {
+  try {
+    res.json(await examples(req.user!.id));
   } catch (err) {
     next(err);
   }

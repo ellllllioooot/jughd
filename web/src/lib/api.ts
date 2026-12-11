@@ -219,6 +219,11 @@ export const api = {
       `/sessions?limit=${limit}${cursor ? `&cursor=${cursor}` : ""}`
     ),
   alertSensitivity: () => request<{ factors: Partial<Record<AlertCategory, number>> }>("/alerts/sensitivity"),
+  alertExamples: () =>
+    request<{
+      baselines: Record<string, Landmark[]>;
+      examples: { category: AlertCategory; real: boolean; snapshot: Landmark[]; baselineId: string }[];
+    }>("/alerts/examples"),
   getSession: (id: string) =>
     request<{ session: Session; alerts: Alert[] }>(`/sessions/${id}`),
   dashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),

@@ -66,6 +66,37 @@ export async function sensitivity(userId: string, now = new Date()) {
   return factors;
 }
 
+/**
+ * The user's answered alerts as training examples for the on-device model (constitution IV
+ * phase 2): landmarks and labels only. Each snapshot comes with the calibration it was judged
+ * against, trimmed to the head and shoulder landmarks (indices 0–12) the features use.
+ */
+export async function examples(userId: string, now = new Date()) {
+  const rows = await prisma.postureAlert.findMany({
+    where: { userId, verdict: { not: "UNCONFIRMED" }, occurredAt: { gte: new Date(now.getTime() - 90 * 86_400_000) } },
+    orderBy: { occurredAt: "desc" },
+    take: 120,
+    select: {
+      category: true,
+      verdict: true,
+      landmarksSnapshot: true,
+      session: { select: { baselineId: true, baseline: { select: { landmarks: true } } } },
+    },
+  });
+  const head = (lms: unknown) => (Array.isArray(lms) ? lms.slice(0, 13) : []);
+  const baselines: Record<string, unknown[]> = {};
+  for (const r of rows) baselines[r.session.baselineId] ??= head(r.session.baseline.landmarks);
+  return {
+    baselines,
+    examples: rows.map((r) => ({
+      category: r.category,
+      real: r.verdict === "REAL",
+      snapshot: head(r.landmarksSnapshot),
+      baselineId: r.session.baselineId,
+    })),
+  };
+}
+
 /** Verdict is terminal: UNCONFIRMED → REAL|FALSE. */
 export async function setVerdict(
   userId: string,

@@ -38,7 +38,9 @@ browser                                server (native: Caddy, api, PG)
    recovery (`<θ_low = 0.7·θ_high`) or 60 s cooldown. A deviation must be held,
    so reaching for something never alerts; a dip under θ_low or a lost pose
    shorter than 1.5 s is noise and keeps the timer. The posture score counts only
-   ALERTED time as bad; PENDING time is not charged. `engine.ts` pauses judging
+   ALERTED time as bad; PENDING time is not charged, but it is shown at once as a
+   `warning` state (outlined chip, the owl names the slip) so the screen never
+   says "fine" while a deviation is being held. `engine.ts` pauses judging
    when the person is away or off task (head turned ≥ 30° for 1.5 s). A lost
    face, eyes off the screen or looking down never pause it: the face model drops
    a head bent far forward, the worst neck posture. A pause clears PENDING, and a
@@ -176,5 +178,19 @@ a visibility heuristic: RULA scores any side-bend); θ_low =
 rule, not a model: `GET /alerts/sensitivity` looks at a user's last 20 answered
 alerts per category (30 days, at least 5); a false share over 50% multiplies that
 category's θ by 1.25, over 75% by 1.5. Factors only raise θ, so a threshold never
-drops below its cited value. The same answers are the labelled data set for a
-future on-device classifier (Constitution IV); no machine-learning claims are made.
+drops below its cited value.
+
+NECK also counts a head tilted toward a shoulder: the part of the ear line's roll
+that is off both level and the shoulder line (`neckTilt`), 15° = θ_NECK (a
+visibility heuristic; RULA scores any neck side-bend). A raised shoulder stays
+SHOULDER and a head rolling with a side lean stays LEAN.
+
+Constitution IV phase 2, first step (`learned.ts`): a per-user nearest-neighbour
+model trained on device at session start from `GET /alerts/examples` (the user's
+answered alerts with the calibration each was judged against; landmarks and
+verdicts only, never frames). Each example is a 7-number vector of landmark deltas
+in threshold units. A frame within 1 unit of a confirmed-bad posture, and nearer
+to it than 0.8 × its distance to the calibration or any posture the user called
+fine, is raised over θ_high; the sustain still applies. It only adds detections,
+so it cannot drop an alert the geometry makes, and it learns a category only with
+at least 5 confirmed alerts and at most 25% marked false.

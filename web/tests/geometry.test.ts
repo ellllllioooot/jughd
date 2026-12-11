@@ -5,6 +5,7 @@ import {
   extractFeatures,
   isPersonDetected,
   medianSignals,
+  neckTilt,
   MIN_CALIBRATION_FRAMES,
   type Landmark,
 } from "../src/engine/geometry";
@@ -93,6 +94,19 @@ describe("frontal geometry (constitution IV phase 1)", () => {
   it("head pitched down (looking at a phone) → NECK", () => {
     const s = computeSignals(move(upright(), [0], 0, 0.04), baseline);
     expect(s.NECK).toBeGreaterThan(THRESHOLDS.NECK.thetaHigh);
+  });
+
+  it("head tilted toward a shoulder → NECK; a raised shoulder or a side lean is not a tilt", () => {
+    const r = (20 * Math.PI) / 180;
+    const tilted = upright().map((l, i) =>
+      [0, ...EARS].includes(i)
+        ? { ...l, x: 0.5 + (l.x - 0.5) * Math.cos(r) - (l.y - 0.6) * Math.sin(r), y: 0.6 + (l.x - 0.5) * Math.sin(r) + (l.y - 0.6) * Math.cos(r) }
+        : l
+    );
+    expect(computeSignals(tilted, baseline).NECK).toBeGreaterThan(THRESHOLDS.NECK.thetaHigh);
+    const up = extractFeatures(upright());
+    expect(neckTilt(extractFeatures(move(upright(), [11], 0, -0.04)), up)).toBe(0);
+    expect(neckTilt(extractFeatures(tipped(12)), up)).toBeCloseTo(0, 5);
   });
 
   it("sitting taller than at calibration never alerts (one-sided signals)", () => {
@@ -481,6 +495,20 @@ describe("posture score timeline (SC-010)", () => {
       { t: 10_000, s: signals(0) },
     ]);
     expect(m.getStats().postureScore).toBe(100);
+  });
+
+  it("names a held slip at once as a warning, and only the alert turns it into a deviation", () => {
+    const m = new AlertManager();
+    const seen: string[] = [];
+    m.onStateChange((s, cat) => seen.push(`${s}:${cat ?? "-"}`));
+    run(m, [
+      { t: 0, s: signals(0) },
+      { t: 1000, s: bad },
+    ]);
+    expect(seen.at(-1)).toBe("warning:NECK");
+    run(m, [{ t: 1000 + S, s: bad }]);
+    expect(seen.at(-1)).toBe("deviation:NECK");
+    expect(m.getStats().goodMs).toBe(1000 + S); // the warning stretch is not scored as bad
   });
 
   it("emits deviation state with the category once it alerts", () => {

@@ -84,6 +84,13 @@ export const CATEGORIES = Object.keys(THRESHOLDS) as Category[];
  */
 export const NECK_FLEXION_DEG = 15;
 
+/**
+ * Head tilted toward a shoulder (degrees, vs calibration and the shoulder line) that equals the
+ * NECK threshold. RULA_1993 scores any neck side-bend as added risk.
+ * shortcut: 15° mirrors NECK_FLEXION_DEG for webcam noise, not a cited cut-off; revisit with verdicts
+ */
+export const NECK_TILT_DEG = 15;
+
 export const JASCHINSKI_1991: Citation = {
   source: "jaschinski-kruza-1991",
   reference:

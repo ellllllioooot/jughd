@@ -86,6 +86,11 @@ support, never disc pressure.
 - [x] MinuteRecorder fed the alerted categories, not raw signals
 - [x] engine: off-task gate with 1.5 s debounce (monitor tells off-task from away by `isPersonPresent()`)
 - [x] SUSTAIN_MS 20 s
+- [x] 2026-12-11 second follow-up (screenshots): a head tilted toward a shoulder was
+  invisible to every category, and the 10 s PENDING showed as "fine". NECK now counts
+  neck side-bend, PENDING shows as a `warning` state, and a per-user nearest-neighbour
+  model (constitution IV phase 2) trained on answered alerts catches milder versions
+  of the postures the user confirmed
 - [x] 2026-12-11 follow-up: the gate swallowed real deviations. A head bent far forward
   loses the face, which read as "off task", so the worst neck posture was never judged,
   and any 1-frame dip reset the 20 s timer. Now only a turned head (yaw ≥ 30°) pauses

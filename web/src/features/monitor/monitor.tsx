@@ -79,6 +79,7 @@ export default function MonitorPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [quotaWarning, setQuotaWarning] = useState<string | null>(null);
   const [relaxed, setRelaxed] = useState<Category[]>([]);
+  const [learned, setLearned] = useState<Category[]>([]);
   const [comparedId, setComparedId] = useState<string | null>(null);
   const [quotaEnded, setQuotaEnded] = useState(false);
   const [backgroundDelayed, setBackgroundDelayed] = useState(false);
@@ -124,7 +125,9 @@ export default function MonitorPage() {
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.strokeStyle =
-      postureRef.current.state === "deviation" ? "rgba(255, 181, 71, 0.95)" : "rgba(91, 192, 176, 0.9)";
+      postureRef.current.state === "deviation" || postureRef.current.state === "warning"
+        ? "rgba(255, 181, 71, 0.95)"
+        : "rgba(91, 192, 176, 0.9)";
     for (const [a, b] of BONES) {
       if (!seen(a) || !seen(b)) continue;
       ctx.beginPath();
@@ -232,10 +235,11 @@ export default function MonitorPage() {
       engine.addEventListener("posture:ok", () => updatePosture({ state: "ok", category: null }));
       engine.addEventListener("paused", () => updatePosture({ state: "paused", category: null }));
       engine.addEventListener("resumed", () => updatePosture({ state: "ok", category: null }));
-      engine.addEventListener("posture:deviation", (e) => {
-        const { category } = (e as CustomEvent).detail;
-        updatePosture({ state: "deviation", category });
-      });
+      for (const state of ["warning", "deviation"] as const) {
+        engine.addEventListener(`posture:${state}`, (e) => {
+          updatePosture({ state, category: (e as CustomEvent).detail.category });
+        });
+      }
       engine.addEventListener("background-delayed", () => setBackgroundDelayed(true));
       // experimental too-close nudge (spec 002 §1.6): only during a session
       engine.addEventListener("eye:too-close", () => {
@@ -373,6 +377,13 @@ export default function MonitorPage() {
       const factors = (await api.alertSensitivity().catch(() => null))?.factors ?? {};
       engine.setSensitivity(factors);
       setRelaxed(CATEGORIES.filter((c) => (factors[c] ?? 1) > 1));
+      // the per-user model trains on your answered alerts; failing to fetch keeps geometry alone
+      const ex = await api.alertExamples().catch(() => null);
+      setLearned(
+        engine.learn(
+          (ex?.examples ?? []).map((e) => ({ ...e, baseline: ex!.baselines[e.baselineId] ?? [] }))
+        )
+      );
 
       const { session: created } = await api.createSession({ baselineId });
       engine.resetStats();
@@ -417,6 +428,7 @@ export default function MonitorPage() {
     setQuotaEnded(false);
     setQuotaWarning(null);
     setRelaxed([]);
+    setLearned([]);
     setComparedId(null);
     setBackgroundDelayed(false);
     setLive(null);
@@ -483,6 +495,12 @@ export default function MonitorPage() {
     notices.push({
       id: "relaxed",
       text: `چند بار گفتی هشدار ${relaxed.map((c) => `«${CATEGORY_FA[c]}»`).join("، ")} الکی بوده، برای همین این جلسه یه کم دیرتر بهش گیر می‌دم`,
+    });
+  }
+  if (learned.length > 0) {
+    notices.push({
+      id: "learned",
+      text: `از جواب‌هات به هشدارهای ${learned.map((c) => `«${CATEGORY_FA[c]}»`).join("، ")} یاد گرفتم وقتی بد می‌شینی چه شکلی می‌شی، این جلسه زودتر می‌گیرمت`,
     });
   }
   if (backgroundDelayed) {
@@ -677,7 +695,8 @@ export default function MonitorPage() {
         </OwlGuide>
       );
     }
-    if (posture.state === "deviation" && posture.category) {
+    // the owl says it the moment you slip; the alert itself still waits the sustain
+    if ((posture.state === "deviation" || posture.state === "warning") && posture.category) {
       return (
         <OwlGuide mood="alert" say={`dev:${posture.category}`}>
           <strong>{ALERT_NAME_FA[posture.category]}</strong>

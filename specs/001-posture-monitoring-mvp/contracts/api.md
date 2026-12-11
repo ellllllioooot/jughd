@@ -63,6 +63,7 @@ A guest's quota is a lifetime allowance of `GUEST_SECONDS` (default 120 h) count
 | `POST /sessions/:id/alerts` | `{alerts: [{clientKey, category, occurredAt, landmarksSnapshot}]}` | `200 {stored: n, ids: {clientKey: id}}` | idempotent batch upsert (outbox flush) |
 | `PATCH /alerts/:id/verdict` | `{verdict: "REAL" \| "FALSE"}` | `200 {alert}` | terminal; `409 ALREADY_VERIFIED` if repeated with different verdict |
 | `GET /alerts/sensitivity` | — | `200 {factors: {NECK, SHOULDER, SLOUCH, LEAN}}` | per-category θ multiplier 1, 1.25 or 1.5 from the last 20 answered alerts in 30 days (min 5); spec 003 §3 |
+| `GET /alerts/examples` | — | `200 {baselines: {id: [landmark]}, examples: [{category, real, snapshot, baselineId}]}` | the user's answered alerts (90 days, newest 120) as training data for the on-device model; landmarks 0–12 only (constitution IV phase 2) |
 | `GET /sessions?cursor&limit` | — | `200 {items: [{session, totals}], nextCursor}` | newest first; `totals` = sums of the minute rows `{monitoredSec, neckSec, shoulderSec, slouchSec, leanSec, eyeBreaks}` or null (spec 003 §4) |
 | `GET /sessions/:id` | — | `200 {session, alerts: [{alert}]}` | owner-only (404 otherwise) |
 

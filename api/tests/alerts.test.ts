@@ -170,4 +170,26 @@ describe("alerts & verdicts (contracts/api.md, FR-007/FR-017)", () => {
     expect(res.status).toBe(200);
     expect(res.body.factors).toEqual({ NECK: 1.5, SHOULDER: 1.25, SLOUCH: 1, LEAN: 1 });
   });
+
+  it("serves answered alerts with their calibration as training examples, never unanswered ones", async () => {
+    const agent = newAgent();
+    await registerUser(agent);
+    const sessionId = await makeSession(agent);
+    const keys = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const res = await agent.post(`/api/v1/sessions/${sessionId}/alerts`).send({ alerts: keys.map((k) => alertPayload(k)) });
+    await agent.patch(`/api/v1/alerts/${res.body.ids[keys[0]]}/verdict`).send({ verdict: "REAL" });
+    await agent.patch(`/api/v1/alerts/${res.body.ids[keys[1]]}/verdict`).send({ verdict: "FALSE" });
+
+    const ex = await agent.get("/api/v1/alerts/examples");
+    expect(ex.status).toBe(200);
+    expect(ex.body.examples.map((e: { real: boolean }) => e.real).sort()).toEqual([false, true]);
+    const [first] = ex.body.examples;
+    expect(first.category).toBe("NECK");
+    expect(first.snapshot).toHaveLength(13);
+    expect(ex.body.baselines[first.baselineId]).toHaveLength(13);
+
+    const other = newAgent();
+    await registerUser(other);
+    expect((await other.get("/api/v1/alerts/examples")).body.examples).toEqual([]);
+  });
 });

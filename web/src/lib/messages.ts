@@ -10,7 +10,7 @@ export const CATEGORY_FA: Record<AlertCategory, string> = {
 
 /** What the owl saw, said as a nudge (the alert chip). */
 export const ALERT_NAME_FA: Record<AlertCategory, string> = {
-  NECK: "سرت رفته جلو!",
+  NECK: "گردنت خم شده!",
   SHOULDER: "شونه‌هات گرد شده!",
   SLOUCH: "قوز کردی!",
   LEAN: "کج شدی!",
@@ -18,7 +18,7 @@ export const ALERT_NAME_FA: Record<AlertCategory, string> = {
 
 /** What to do about it. */
 export const ALERT_FIX_FA: Record<AlertCategory, string> = {
-  NECK: "چونه رو یه کم بده تو و سرتو بکش عقب",
+  NECK: "سرتو صاف کن و بکش عقب، درست بالای شونه‌هات",
   SHOULDER: "شونه‌هاتو باز کن و آروم بده عقب",
   SLOUCH: "باسنتو بده عقب، تا ته صندلی، و به پشتی تکیه بده",
   LEAN: "وزنتو بنداز وسط صندلی و صاف بشین",
