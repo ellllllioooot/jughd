@@ -2,7 +2,7 @@
 // exposed to the UI through thin listeners. Owns the worker loop at 20 fps.
 import { PoseClient, defaultModel, type LoadStage, type PoseModel, type VisionInfo } from "./pose";
 import { MinuteRecorder, type EyeCounts, type MinuteRecord } from "./minutes";
-import { BreakAdvisor, lookingAway } from "./breaks";
+import { BreakAdvisor, headTurned, lookingAway } from "./breaks";
 import { DiagWindow, type DiagRow } from "./diag";
 import { EyeMonitor, MIN_BLINK_FPS, type EyeStats, type FaceSample } from "./face";
 import {
@@ -70,7 +70,7 @@ export class MonitorEngine extends EventTarget {
   private lastTick = 0;
   private delayedNotified = false;
   private wasPaused = true;
-  private awaySince: number | null = null;
+  private turnedSince: number | null = null;
   private stopped = false;
   private diag: { window: DiagWindow; sink: (row: DiagRow) => void } | null = null;
 
@@ -198,11 +198,10 @@ export class MonitorEngine extends EventTarget {
       const person = lms !== null && isPersonDetected(lms);
       // without the face model, only leaving the desk counts as away
       const away = this.faceOn ? face === null || lookingAway(face, this.baseline?.face?.pitch ?? null) : !person;
-      this.awaySince = away ? (this.awaySince ?? now) : null;
-      // at the desk but turned to something else (talking, reaching, looking around): posture is not
-      // judged. Looking down stays judged: that is neck flexion.
-      const offTask =
-        person && this.faceOn && !!this.baseline?.face && this.awaySince !== null && now - this.awaySince >= OFF_TASK_MS;
+      // at the desk but head turned to something else (talking, looking around): posture is not
+      // judged. A lost face, eyes off the screen or looking down all stay judged.
+      this.turnedSince = person && this.faceOn && headTurned(face) ? (this.turnedSince ?? now) : null;
+      const offTask = this.turnedSince !== null && now - this.turnedSince >= OFF_TASK_MS;
       let signals: PostureSignals | null = null;
       if (lms && person && this.baseline && !offTask) {
         this.recent.push(computeSignals(lms, this.baseline, this.aspect(), face));

@@ -42,8 +42,9 @@ export const RULA_1993: Citation = {
   url: "https://doi.org/10.1016/0003-6870(93)90080-S",
 };
 
-// long enough that reaching for something or turning to someone never alerts (spec 003 §2)
-const SUSTAIN_MS = 20_000;
+// long enough that reaching for something never alerts (spec 003 §2); turning to someone is
+// gated by head yaw in the engine. 20 s let real slouches through (2026-12-11 sessions)
+const SUSTAIN_MS = 10_000;
 const COOLDOWN_MS = 60_000;
 
 function threshold(

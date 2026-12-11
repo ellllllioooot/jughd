@@ -400,7 +400,30 @@ describe("doing something else is not bad posture (spec 003 §2)", () => {
       { t: S - 2000, s: bad },
       { t: S - 1000, s: null }, // turned to talk to someone
       { t: S + 4000, s: bad },
-      { t: 2 * S, s: bad }, // 25 s of deviation in total, but only 16 s since coming back
+      { t: 2 * S, s: bad }, // 2·S of deviation in total, but less than S since coming back
+    ]);
+    expect(alerts).toHaveLength(0);
+  });
+
+  it("a flicker (one noisy frame, the pose lost for a moment) keeps the pending timer", () => {
+    const m = new AlertManager();
+    const { alerts } = run(m, [
+      { t: 0, s: bad },
+      { t: S / 3, s: signals(0) }, // one frame under θ_low
+      { t: S / 3 + 300, s: bad },
+      { t: (2 * S) / 3, s: null }, // pose lost for 0.5 s
+      { t: (2 * S) / 3 + 500, s: bad },
+      { t: S, s: bad },
+    ]);
+    expect(alerts).toHaveLength(1);
+  });
+
+  it("never alerts in the middle of a dip under θ_low", () => {
+    const m = new AlertManager();
+    const { alerts } = run(m, [
+      { t: 0, s: bad },
+      { t: S - 500, s: signals(0) },
+      { t: S, s: signals(0) },
     ]);
     expect(alerts).toHaveLength(0);
   });
@@ -466,12 +489,13 @@ describe("posture score timeline (SC-010)", () => {
     m.onStateChange((s, cat) => seen.push(`${s}:${cat ?? "-"}`));
     run(m, [
       { t: 0, s: null },
-      { t: 100, s: signals(0) },
-      { t: 200, s: bad },
-      { t: 200 + S / 2, s: bad },
+      { t: 2000, s: null }, // away past the flicker grace
+      { t: 2100, s: signals(0) },
+      { t: 2200, s: bad },
+      { t: 2200 + S / 2, s: bad },
     ]);
     expect(seen).not.toContain("deviation:NECK");
-    run(m, [{ t: 200 + S, s: bad }]);
+    run(m, [{ t: 2200 + S, s: bad }]);
     expect(seen).toContain("deviation:NECK");
     expect(seen).toContain("paused:-");
   });

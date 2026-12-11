@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BreakAdvisor, lookingAway, type BreakEvent } from "../src/engine/breaks";
+import { BreakAdvisor, headTurned, lookingAway, type BreakEvent } from "../src/engine/breaks";
 import type { FaceSample } from "../src/engine/face";
 
 const face = (o: Partial<FaceSample> = {}): FaceSample => ({
@@ -37,6 +37,15 @@ describe("looking away (spec 002 §2.6)", () => {
     expect(lookingAway(face({ gaze: 0.6 }), null)).toBe(true);
     expect(lookingAway(face({ pitch: -15 }), 8)).toBe(true);
     expect(lookingAway(face({ pitch: -15 }), null)).toBe(false); // no calibration: pitch alone can't tell
+  });
+});
+
+describe("off task: only a turned head pauses posture", () => {
+  it("a lost face or the eyes alone never pause it", () => {
+    expect(headTurned(null)).toBe(false); // head bent far forward: the face model drops it
+    expect(headTurned(face({ gaze: 0.9 }))).toBe(false);
+    expect(headTurned(face({ pitch: 35 }))).toBe(false);
+    expect(headTurned(face({ yaw: -35 }))).toBe(true);
   });
 });
 

@@ -34,12 +34,14 @@ browser                                server (native: Caddy, api, PG)
      subtracting what a healthy recline explains (`L(1 − cos θ)` for a move
      back of `L sin θ`). Copy speaks of lost back support, not disc pressure.
 3. `alert-manager.ts` runs a state machine per category:
-   `OK → PENDING (≥θ_high) → ALERTED (after 20 s sustain)`, re-alert only after
-   recovery (`<θ_low = 0.7·θ_high`) or 60 s cooldown. A deviation must be held
-   without a break, so reaching for something or turning to someone never
-   alerts. The posture score counts only ALERTED time as bad; PENDING time is
-   not charged. `engine.ts` pauses judging when the person is away or off task
-   (face missing or looking away for 1.5 s): a pause clears PENDING, and a
+   `OK → PENDING (≥θ_high) → ALERTED (after 10 s sustain)`, re-alert only after
+   recovery (`<θ_low = 0.7·θ_high`) or 60 s cooldown. A deviation must be held,
+   so reaching for something never alerts; a dip under θ_low or a lost pose
+   shorter than 1.5 s is noise and keeps the timer. The posture score counts only
+   ALERTED time as bad; PENDING time is not charged. `engine.ts` pauses judging
+   when the person is away or off task (head turned ≥ 30° for 1.5 s). A lost
+   face, eyes off the screen or looking down never pause it: the face model drops
+   a head bent far forward, the worst neck posture. A pause clears PENDING, and a
    category still ALERTED waits a fresh sustain before it alerts again. Paused
    time counts toward neither the posture score nor quota, and alerts the user
    marks "false" are left out of the session's alert count.
@@ -170,7 +172,7 @@ Every threshold and wellness record carries `citation {source, reference, url}`
 
 Signal thresholds: θ_high = 0.10 (NECK/SHOULDER), 0.12 (SLOUCH), 10° (LEAN,
 a visibility heuristic: RULA scores any side-bend); θ_low =
-0.7·θ_high; sustain 20 s; cooldown 60 s. Feedback ("real"/"false") feeds one
+0.7·θ_high; sustain 10 s; cooldown 60 s. Feedback ("real"/"false") feeds one
 rule, not a model: `GET /alerts/sensitivity` looks at a user's last 20 answered
 alerts per category (30 days, at least 5); a false share over 50% multiplies that
 category's θ by 1.25, over 75% by 1.5. Factors only raise θ, so a threshold never

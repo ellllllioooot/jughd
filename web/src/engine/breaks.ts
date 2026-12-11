@@ -42,6 +42,14 @@ const TIRED_WINDOW_MS = 10 * 60_000;
 const TIRED_SIGNS = 3;
 
 /**
+ * Turned to something else (talking, a second screen): the one case posture is not judged.
+ * A lost face is not a turn: the face model drops a head bent far forward, the worst neck posture.
+ */
+export function headTurned(face: FaceSample | null): boolean {
+  return face !== null && Math.abs(face.yaw) >= AWAY_YAW_DEG;
+}
+
+/**
  * Looking away from the screen: head turned, head tilted up (needs the calibrated pitch: the
  * screen-facing pitch depends on where the camera sits), or eyes turned to the side or up.
  */

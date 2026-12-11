@@ -16,7 +16,7 @@ export type PostureState = "ok" | "deviation" | "paused";
 
 type CatState =
   | { mode: "OK" }
-  | { mode: "PENDING"; since: number }
+  | { mode: "PENDING"; since: number; lowSince: number | null }
   | { mode: "ALERTED"; alertAt: number };
 
 export interface TimelineStats {
@@ -32,6 +32,9 @@ const REASONS: Record<Category, string> = {
   LEAN: "کل بالاتنه به یک طرف خم شده است",
 };
 
+// a noisy frame or the pose model losing you for a moment is neither a recovery nor a pause
+const GRACE_MS = 1500;
+
 const fresh = () => Object.fromEntries(CATEGORIES.map((c) => [c, { mode: "OK" }])) as Record<Category, CatState>;
 
 export class AlertManager {
@@ -40,6 +43,7 @@ export class AlertManager {
   private monitoredMs = 0;
   private goodMs = 0;
   private lastTs: number | null = null;
+  private pausedSince: number | null = null;
   private alertListeners: ((e: AlertEvent) => void)[] = [];
   private stateListeners: ((s: PostureState, category: Category | null) => void)[] = [];
 
@@ -78,11 +82,14 @@ export class AlertManager {
     this.lastTs = timestampMs;
 
     if (!signals || !snapshot) {
-      // a deviation must be held without a break: coming back starts the clock over
-      for (const c of CATEGORIES) if (this.cats[c].mode === "PENDING") this.cats[c] = { mode: "OK" };
-      this.setState("paused", null);
+      this.pausedSince ??= timestampMs;
+      if (timestampMs - this.pausedSince >= GRACE_MS) this.setState("paused", null);
       return;
     }
+    const backFromPause = this.pausedSince !== null && timestampMs - this.pausedSince >= GRACE_MS;
+    this.pausedSince = null;
+    // a deviation must be held without a break: coming back starts the clock over
+    if (backFromPause) for (const c of CATEGORIES) if (this.cats[c].mode === "PENDING") this.cats[c] = { mode: "OK" };
 
     this.monitoredMs += dt;
     // the interval since the last frame belongs to the posture held during it
@@ -94,16 +101,17 @@ export class AlertManager {
       const cat = this.cats[category];
 
       // back from a pause, a still-alerted category waits at least T_sustain before alerting again
-      if (this.state === "paused" && cat.mode === "ALERTED") {
+      if (backFromPause && cat.mode === "ALERTED") {
         cat.alertAt = Math.max(cat.alertAt, timestampMs - t.cooldownMs + t.sustainMs);
       }
 
       if (cat.mode === "OK") {
-        if (s >= t.thetaHigh) this.cats[category] = { mode: "PENDING", since: timestampMs };
+        if (s >= t.thetaHigh) this.cats[category] = { mode: "PENDING", since: timestampMs, lowSince: null };
       } else if (cat.mode === "PENDING") {
-        if (s < t.thetaLow) {
+        cat.lowSince = s < t.thetaLow ? (cat.lowSince ?? timestampMs) : null;
+        if (cat.lowSince !== null && timestampMs - cat.lowSince >= GRACE_MS) {
           this.cats[category] = { mode: "OK" };
-        } else if (timestampMs - cat.since >= t.sustainMs) {
+        } else if (cat.lowSince === null && timestampMs - cat.since >= t.sustainMs) {
           this.emit(category, timestampMs, snapshot);
           this.cats[category] = { mode: "ALERTED", alertAt: timestampMs };
         }
@@ -158,6 +166,7 @@ export class AlertManager {
     this.monitoredMs = 0;
     this.goodMs = 0;
     this.lastTs = null;
+    this.pausedSince = null;
   }
 
   getStats(): TimelineStats {
