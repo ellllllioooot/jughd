@@ -1,6 +1,6 @@
 # Expo banner
 
-The banner is 70 cm wide and 290 cm tall. Its QR code opens `https://jughd.vanafast.com:2087/expo`,
+The banner is 70 cm wide and 290 cm tall. Its QR code opens `https://jughd.vanafast.com/expo`,
 where the owl explains the app in four short popups and a visitor starts monitoring as a guest:
 no sign-up, 120 hours free.
 
@@ -45,10 +45,11 @@ the Persian text: missing dots, broken joins, and half-spaces turned into full s
 
 ## The QR's address
 
-The code includes port `:2087` because Cloudflare reaches the server there today; plain
-`https://jughd.vanafast.com` returns error 525 until a Cloudflare Origin Rule sends that hostname
-to port 2087. The QR keeps working after the rule is added. The URL printed under the code keeps
-the port for the same reason.
+A Cloudflare Origin Rule ("jughd 443 to 2087") sends HTTPS for this hostname to port 2087 on the
+server, because another service owns 443 there. That rule is why the plain address works. If the
+rule is removed, or the DNS record is switched to DNS-only, the plain address breaks and only
+`https://jughd.vanafast.com:2087/expo` keeps working. That port URL still works today, so older
+prints that carry `:2087` stay valid.
 
 To change the address, edit `URL_QR` at the top of `render.mjs` and run it again (instructions in
 its first lines). Every file in this folder is rebuilt from it.

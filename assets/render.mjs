@@ -12,9 +12,9 @@ const require = createRequire(pathToFileURL(join(process.cwd(), "/")));
 const { chromium } = require("playwright-core");
 const QRCode = require("qrcode");
 
-// :2087 is where Cloudflare reaches the server today (443 there belongs to another service);
-// drop it only after a Cloudflare Origin Rule sends jughd.vanafast.com to 2087
-const URL_QR = "https://jughd.vanafast.com:2087/expo";
+// plain 443: a Cloudflare Origin Rule sends it to the server's :2087 (443 there is another
+// service), and many VPNs pass only 80 and 443. :2087/expo still works for banners printed earlier.
+const URL_QR = "https://jughd.vanafast.com/expo";
 
 const OUT = dirname(fileURLToPath(import.meta.url));
 const FONT = pathToFileURL(join(OUT, "../web/src/design/fonts/Vazirmatn-Variable.ttf")).href;
@@ -159,7 +159,7 @@ footer strong { color: ${P.cream}; font-weight: 700; }
     ${qrSvg}
     <p class="scan">کد را با دوربین تلفن همراه اسکن کنید.</p>
     <p class="gift">${fa(120)} ساعت استفاده‌ی رایگان، بدون نیاز به ثبت‌نام</p>
-    <p class="url">jughd.vanafast.com:2087/expo</p>
+    <p class="url">jughd.vanafast.com/expo</p>
   </div>
   <section>
     <h2><span class="n">${fa(3)}</span>روش کار</h2>

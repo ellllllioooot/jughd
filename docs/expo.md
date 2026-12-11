@@ -8,9 +8,10 @@ the admin overview).
 
 - Print `assets/banner-print.pdf` (specs in `assets/README.md`). Scan a printed
   proof of the QR with an iPhone and an Android phone before the full run.
-- The QR opens `https://jughd.vanafast.com:2087/expo`. The app is served on 2087
-  because another service owns 443 on that server, so keep 2087 working for as long
-  as the banner is in use.
+- The QR opens `https://jughd.vanafast.com/expo`. The app is served on 2087
+  because another service owns 443 on that server; a Cloudflare Origin Rule sends
+  the plain address there. Keep that rule and the proxied DNS record in place while
+  the banner is in use. `:2087/expo` also works, for older prints.
 - For more than one banner or booth, give each its own QR with `/expo?src=<name>`
   (lowercase letters, digits and dashes, up to 32). The admin dashboard filters by
   that name. The current QR has no `src`, so its guests show up as `expo`.
@@ -46,7 +47,5 @@ Not built yet, roughly in order of usefulness after the first event:
 - Guest sign-ups are limited per `req.ip`, which behind Caddy is the proxy, so all
   booths share one 30-a-minute bucket. Key on `CF-Connecting-IP` if several busy
   booths run at once.
-- A Cloudflare Origin Rule, or freeing 443 on the server, would let the QR drop
-  `:2087`.
 - `ADMIN_USERNAMES` grants access, but there is no password reset or user
   management, so a lost admin password needs a database edit.
