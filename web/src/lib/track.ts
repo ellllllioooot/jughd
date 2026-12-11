@@ -51,9 +51,12 @@ function median(xs: number[]): number | null {
 export function perfTracker(): (row: DiagRow) => void {
   const windows: DiagRow[] = [];
   return (row) => {
-    if (row.kind === "start") {
+    if (row.kind === "stage") {
+      track("engine_stage", { task: row.task, stage: row.stage, ms: row.ms });
+    } else if (row.kind === "start") {
       track("engine_ready", {
         model: row.model ?? null,
+        renderer: typeof row.renderer === "string" ? row.renderer.slice(0, 64) : null,
         poseDelegate: row.poseDelegate ?? null,
         faceDelegate: row.faceDelegate ?? null,
         loadMs: row.loadMs ?? null,

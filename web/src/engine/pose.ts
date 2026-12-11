@@ -53,28 +53,74 @@ interface Pending {
   reject: (e: Error) => void;
 }
 
+/**
+ * Longest wait for each load stage (pose-worker.ts). Without it a phone whose GPU init never
+ * returns spins forever and logs nothing (Android 10 Mali-G76, 2026-12-10).
+ */
+export const STAGE_BUDGET_MS = { wasm: 60_000, model: 60_000, gpu: 15_000, cpu: 30_000 } as const;
+export type LoadStage = keyof typeof STAGE_BUDGET_MS;
+
 export class PoseClient {
   private worker: Worker | null = null;
   private pending = new Map<number, Pending>();
   private nextId = 1;
 
-  async init(task: "pose" | "face", model: "lite" | "full" = "full"): Promise<WorkerInfo> {
+  /** onStage: each load step as it begins, ms since this init started. */
+  async init(
+    task: "pose" | "face",
+    model: PoseModel = "full",
+    onStage?: (stage: LoadStage, ms: number) => void
+  ): Promise<WorkerInfo> {
+    const t0 = performance.now();
+    try {
+      return await this.load(task, model, false, t0, onStage);
+    } catch (err) {
+      if ((err as Error).message !== "timeout:gpu") throw err;
+      // a stuck GPU init can't be cancelled inside the worker: start over in a fresh one on the CPU
+      return this.load(task, model, true, t0, onStage);
+    }
+  }
+
+  private load(
+    task: "pose" | "face",
+    model: PoseModel,
+    cpuOnly: boolean,
+    t0: number,
+    onStage?: (stage: LoadStage, ms: number) => void
+  ): Promise<WorkerInfo> {
+    this.dispose();
     this.worker = new Worker(new URL("./pose-worker.ts", import.meta.url), {
       type: "module",
     });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const watch = (stage: LoadStage) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        this.fail(new Error(`timeout:${stage}`));
+        this.dispose();
+      }, STAGE_BUDGET_MS[stage]);
+    };
     this.worker.onmessage = (e: MessageEvent) => {
+      if (e.data.type === "stage") {
+        watch(e.data.stage);
+        onStage?.(e.data.stage, Math.round(performance.now() - t0));
+        return;
+      }
       const entry = this.pending.get(e.data.id);
       if (!entry) return;
       this.pending.delete(e.data.id);
       if (e.data.type === "error") entry.reject(new Error(e.data.message));
       else entry.resolve(e.data);
     };
-    this.worker.onerror = (e) => {
-      const err = new Error(e.message || "pose worker failed");
-      for (const entry of this.pending.values()) entry.reject(err);
-      this.pending.clear();
-    };
-    return (await this.send("init", { task, model }, [])) as WorkerInfo;
+    this.worker.onerror = (e) => this.fail(new Error(e.message || "pose worker failed"));
+    watch("wasm"); // the worker script itself downloads before its first stage message
+    const ready = this.send("init", { task, model, cpuOnly }, []) as Promise<WorkerInfo>;
+    return ready.finally(() => clearTimeout(timer));
+  }
+
+  private fail(err: Error) {
+    for (const entry of this.pending.values()) entry.reject(err);
+    this.pending.clear();
   }
 
   /** Runs this worker's task on one frame; the bitmap is transferred and closed by the worker. */

@@ -309,7 +309,11 @@ export default function MonitorPage() {
     } catch (err) {
       const name = (err as { name?: string }).name ?? "";
       diag?.({ kind: "end", error: `${name}: ${(err as Error)?.message ?? err}`.slice(0, 300) });
-      track(cameraOn ? "engine_error" : "camera_error", { error: name.slice(0, 64) || "unknown" });
+      track(
+        cameraOn ? "engine_error" : "camera_error",
+        // engine errors are plain Errors: the message ("timeout:gpu", "model 404") is the useful part
+        { error: (cameraOn ? (err as Error)?.message || name : name).slice(0, 64) || "unknown" }
+      );
       setError(
         cameraOn
           ? "مدل تشخیص بار نشد. اینترنتتو چک کن و صفحه رو دوباره باز کن."

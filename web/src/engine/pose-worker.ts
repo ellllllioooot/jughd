@@ -29,6 +29,8 @@ interface InitMsg {
   type: "init";
   task: "pose" | "face";
   model: "lite" | "full";
+  /** skip the GPU delegate: a fresh worker after the GPU init hung (pose.ts watchdog) */
+  cpuOnly?: boolean;
 }
 
 type Msg = DetectMsg | InitMsg;
@@ -56,13 +58,20 @@ const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render|^none$/
 // shortcut: picks by renderer name only; time both delegates at startup if the diag logs show slow real GPUs
 async function withDelegate<T>(preferGpu: boolean, make: (d: Delegate) => Promise<T>): Promise<[T, Delegate]> {
   if (preferGpu) {
+    stage("gpu");
     try {
       return [await make("GPU"), "GPU"];
     } catch {
       /* fall through to CPU */
     }
   }
+  stage("cpu");
   return [await make("CPU"), "CPU"];
+}
+
+/** Load progress for the main thread's watchdog and funnel log (pose.ts). */
+function stage(name: "wasm" | "model" | "gpu" | "cpu") {
+  (self as unknown as Worker).postMessage({ type: "stage", stage: name });
 }
 
 function detectPose(landmarker: PoseLandmarker, bitmap: ImageBitmap, ts: number): Float32Array | null {
@@ -106,18 +115,25 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
     if (msg.type === "init") {
       const t0 = performance.now();
       const renderer = webglRenderer();
-      const preferGpu = !SOFTWARE_GL.test(renderer);
+      const preferGpu = !msg.cpuOnly && !SOFTWARE_GL.test(renderer);
       // useModule: this is a module worker, where the classic loader's ModuleFactory global never appears.
       // Absolute URL: the Vite dev server rewrites root-relative dynamic imports to ?import and rejects public files.
+      stage("wasm");
       const wasmBase = new URL("/mediapipe-wasm", self.location.href).href;
       const fileset = await FilesetResolver.forVisionTasks(wasmBase, true);
+      // download apart from the delegate init, so a slow network and a stuck GPU time out separately
+      stage("model");
+      const url = msg.task === "pose" ? MODEL_URLS[msg.model ?? "full"] : FACE_MODEL_URL;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`model ${res.status}`);
+      const modelAssetBuffer = new Uint8Array(await res.arrayBuffer());
       // one person / one face: MediaPipe skips its detector only once it tracks numPoses/numFaces
       // targets, so asking for more re-runs the detector every frame. The most confident one is monitored.
       let delegate: Delegate;
       if (msg.task === "pose") {
         [landmarker, delegate] = await withDelegate(preferGpu, (d) =>
           PoseLandmarker.createFromOptions(fileset, {
-            baseOptions: { modelAssetPath: MODEL_URLS[msg.model ?? "full"], delegate: d },
+            baseOptions: { modelAssetBuffer, delegate: d },
             runningMode: "VIDEO",
             numPoses: 1,
           })
@@ -125,7 +141,7 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
       } else {
         [faceLandmarker, delegate] = await withDelegate(preferGpu, (d) =>
           FaceLandmarker.createFromOptions(fileset, {
-            baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: d },
+            baseOptions: { modelAssetBuffer, delegate: d },
             runningMode: "VIDEO",
             numFaces: 1,
             outputFaceBlendshapes: true,

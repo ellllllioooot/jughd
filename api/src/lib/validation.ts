@@ -177,7 +177,9 @@ export const EVENT_NAMES = [
   "camera_ok",
   "camera_error", // {error}: the DOMException name
   "engine_ready", // the pose model loaded: {model, poseDelegate, faceDelegate, loadMs, camW, camH}
-  "engine_error",
+  "engine_error", // {error, task, stage, ms}: load failed or timed out at that stage
+  "engine_stage", // {task, stage, ms}: a load step began (wasm, model, gpu, cpu), so a closed tab shows where it stopped
+  "js_error", // {msg, src}: an uncaught error or rejection on any page
   "engine_perf", // device speed over the first 30 s: {fps, tickP95, poseMs, faceMs, personFrac}
   "calibrate_fail",
   "notify_perm", // {perm}: the notification prompt's answer

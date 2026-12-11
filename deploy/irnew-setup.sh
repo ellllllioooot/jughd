@@ -110,10 +110,11 @@ cat > /etc/caddy/Caddyfile <<EOF
 	https_port $HTTPS_PORT
 }
 
-# port 80: Let's Encrypt HTTP-01 challenges (handled before routes), everything else to HTTPS
-# on :$HTTPS_PORT, which Cloudflare proxies with no Origin Rule (bare 443 hits backpack: 525)
+# port 80: Let's Encrypt HTTP-01 challenges (handled before routes), everything else to bare HTTPS:
+# the Cloudflare Origin Rule (host + ssl → port $HTTPS_PORT) carries 443, which many VPNs allow when
+# other ports are blocked. Without that rule, or with the record DNS-only, bare 443 is backpack (525).
 http://$DOMAIN {
-	redir https://$DOMAIN:$HTTPS_PORT{uri} 308
+	redir https://$DOMAIN{uri} 308
 }
 
 $DOMAIN {

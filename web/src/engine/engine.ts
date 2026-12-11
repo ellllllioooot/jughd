@@ -1,6 +1,6 @@
 // Imperative detection engine (research §8): EventTarget-based, outside React,
 // exposed to the UI through thin listeners. Owns the worker loop at 20 fps.
-import { PoseClient, defaultModel, type PoseModel, type VisionInfo } from "./pose";
+import { PoseClient, defaultModel, type LoadStage, type PoseModel, type VisionInfo } from "./pose";
 import { MinuteRecorder, type EyeCounts, type MinuteRecord } from "./minutes";
 import { BreakAdvisor, lookingAway } from "./breaks";
 import { DiagWindow, type DiagRow } from "./diag";
@@ -83,10 +83,11 @@ export class MonitorEngine extends EventTarget {
     this.video = video;
     this.stopped = false;
     // separate workers load and run in parallel: a pose frame costs max(pose, face), not the sum
+    const stage = (task: string) => (s: LoadStage, ms: number) => this.diag?.sink({ kind: "stage", task, stage: s, ms });
     const [p, f] = await Promise.all([
-      this.pose.init("pose", model),
+      this.pose.init("pose", model, stage("pose")),
       // the face sensor is an upgrade, not a requirement: without it posture stays pose-only
-      this.face.init("face").catch(() => null),
+      this.face.init("face", "full", stage("face")).catch(() => null),
     ]);
     this.faceOn = f !== null;
     if (!f) this.face.dispose();
