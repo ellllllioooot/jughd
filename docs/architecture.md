@@ -3,7 +3,7 @@
 ## Components
 
 ```
-browser                                server (Docker: api, web, caddy)
+browser                                server (native: Caddy, api, PG)
 ┌─────────────────────────────┐        ┌───────────────────────────┐
 │ camera → Web Worker          │        │ Express + Prisma + PG 16  │
 │  MediaPipe PoseLandmarker    │  HTTPS │  scrypt cookie sessions   │

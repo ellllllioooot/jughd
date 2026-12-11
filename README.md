@@ -34,14 +34,27 @@ cd web && npm test    # geometry engine, alert state machine, content citations,
 
 ## Deploy (prod)
 
+Production (https://jughd.vanafast.com) runs natively, without Docker: Caddy
+serves `web/dist` and proxies `/api/*` to the API on `127.0.0.1:3000`.
+`deploy/irnew-setup.sh` is the idempotent setup and deploy script. It never
+reloads the server's nftables ruleset. The compose `prod` profile is the older
+container setup and is not what runs in production.
+
 ```sh
-docker compose --profile prod up -d --build
-docker compose exec api npx prisma migrate deploy
+# web-only change: build, then copy dist without the large model files
+cd web && npm test && npm run build && cd ..
+tar -czf - -C web/dist --exclude=./models --exclude=./mediapipe-wasm . \
+  | ssh irnew 'tar -xzf - -C /opt/jughd/web/dist'
+
+# api or full deploy: an archive whose paths start with api/ (and web/dist/ for a
+# full deploy; that replaces the served web folder), then run the script
+ssh irnew 'cat > /tmp/jughd-deploy.tgz' < jughd-deploy.tgz
+ssh irnew 'bash -s' < deploy/irnew-setup.sh
 ```
 
-Caddy terminates TLS at `{$DOMAIN}` and proxies `/api/*` to the API. Set
-`DOMAIN`, `SESSION_SECRET`, `DATABASE_URL`, and VAPID keys (see
-`.env.example`) before starting.
+The server accepts few new SSH connections a minute: reuse one connection
+(`-o ControlMaster=auto -o ControlPersist=20m -o ControlPath=…`). After a
+deploy, check that the live `index.html` names the new `assets/index-*.js`.
 
 ## Privacy (constitution I)
 

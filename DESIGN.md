@@ -216,10 +216,19 @@ The signature form is the oval, the owl's gaze. Every button and chip is a full 
 - **Small (`btn-sm`):** trims padding and type only; it stays 44px tall so it is still a full touch target.
 - **Disabled:** 45% opacity and a not-allowed cursor.
 - **Busy:** a small spinner sits inside the label while calibration or start takes seconds.
+- **Press:** the button scales to 97% under the finger, then springs back.
+- **Icon:** an icon from `design/icons.tsx` can lead the label, 18 to 22px, in the label's color.
+- **Breathing ring (`btn-ring`):** a teal ring breathes out from the one primary action on a screen that waits for the user: روشن کردن دوربین on the monitor, شروع رایگان on the landing, the first-session button on an empty dashboard. Never on more than one button.
 - **Focus:** a 2px teal outline offset 3px, global through `:focus-visible`.
 
 ### Chips
 - Pill, 28px tall, label type. `chip-ok` (teal deep) marks good or on states, such as «اعلان: روشن». `chip-alert` (amber) names a deviation; it is half of the Amber Rule. Chips are status, never buttons.
+
+### Icons
+- `Icon` (`design/icons.tsx`, styles in `icons.css`) draws the set on a 24 grid: stroke 2, round caps and joins, `currentColor`, and a 3.2 dot wherever something is measured. The owl family carries the identity: پایش is two round eyes under ear tufts, camera off is the same eyes shut, calibrate is one eye on a crosshair.
+- Each icon has a resting shape and an optional `live` motion: eyes blink, a trend line draws once, the clock hand turns, the bell rings. Turn motion on only where the icon is the subject (the nav eyes, the camera on the start button, the check on «آره، درست بود»); everything else stays still. Reduced motion settles every loop on its resting frame.
+- Posture glyphs (`design/glyphs.tsx`) use the same geometry: a ghost line in the field color is where you sat at calibration, the bright line is where you are now, and with `live` the bright line drifts away from the ghost and back.
+- Labels next to icons are plain words (پایش، داشبورد، خروج). No caption explains what the icon does.
 
 ### Switch
 - `role="switch"` with `aria-checked`, 44px tall, a pill track and a sliding thumb. Used for صدای هشدار.
@@ -235,16 +244,16 @@ The signature form is the oval, the owl's gaze. Every button and chip is a full 
 
 ### The Owl and the Guide
 - `Owl` (`design/owl.tsx`) is an SVG illustration with moods. It breathes slowly and blinks; with reduced motion it sits still.
-- `OwlGuide` (`design/guide.tsx`) is the owl plus a speech bubble: blue step 2, strong hairline, 18px radius, the corner toward the owl at 4px. A new line rises in gently. The owl says one line at a time, casual تو, no em dashes.
+- `OwlGuide` (`design/guide.tsx`) is the owl plus a speech bubble: blue step 2, strong hairline, 18px radius, the corner toward the owl at 4px. A new line rises in gently. The owl says one line at a time, casual تو, no em dashes. Its last line ends in the owl's two blinking amber eyes, the sign-off, never a full stop.
 
 ### Alert Deck (monitor)
-- Alerts never stack in a list. They are a deck: the current alert on top, up to two more peeking behind it (offset and scaled down). Answering «درست بود» or «اشتباه بود» flies the card off in a direction that matches the answer, and it collapses into a tally of answered cards. Keyboard focus moves to the next card's first button. The card names the reason with an amber chip.
+- Alerts never stack in a list. They are a deck: the current alert on top, up to two more peeking behind it (offset and scaled down). Answering «درست بود» or «اشتباه بود» flies the card off in a direction that matches the answer, and it collapses into a tally of answered cards. Keyboard focus moves to the next card's first button. The card names the reason in an amber chip as a nudge («سرت رفته جلو!») with the moving posture glyph, and the line under it says the fix.
 
 ### Live Session Instruments (monitor)
 - On the camera: a stage badge with the posture state (amber only when it names a deviation) and a pill clock. Under the stage, the live strip: posture score, distance to screen (estimated), head angle against calibration, blinks in the last minute, and eye breaks, all as tabular numbers. Then the ribbon: the session so far as one strip, a bucket every few seconds with alert marks above it, starting at the right edge. Notification state shows as a chip («اعلان: روشن» or «اعلان: بسته») or as a button to turn notifications on.
 
 ### Stat Tiles and Meter (dashboard)
-- `kpi`: value (1.5rem Bold, or 2.75rem for the single accuracy number), label, and a muted sub line ("هفته‌ی قبل: …"). Tiles auto-fit at 240px minimum, so six land as 3 by 2 on desktop.
+- `kpi`: value (1.5rem Bold, or 2.75rem for the single accuracy number), label led by its icon, and a muted sub line ("هفته‌ی قبل: …"). Tiles auto-fit at 240px minimum, so six land as 3 by 2 on desktop.
 - `meter`: a 10px pill track (blue step 3) with a teal fill. When the quota is spent the fill turns muted, not red; the owl's line says what happens next.
 
 ### Charts (dashboard)
@@ -254,7 +263,7 @@ The signature form is the oval, the owl's gaze. Every button and chip is a full 
 - A full-width button row (52px minimum) with date, duration, score and alerts. It expands in place to show the session's alerts and their verdicts. On phones the date takes its own line and the numbers wrap under it.
 
 ### Panel States
-- `PanelLoading`: a spinner and «یه لحظه…». `PanelError`: the error in Persian plus a retry button. Every dashboard panel has an empty state in the owl's voice with one next step.
+- `PanelLoading`: a spinner and «یه لحظه…». `PanelError`: the error in Persian plus a retry button. Every dashboard panel has an empty state in the owl's voice with one next step. Before the first session ever, the dashboard is only the owl, one line and the start button with its breathing ring.
 
 ### Auth Sheet
 - One page for login and register, switched by an oval toggle. The owl perches on the sheet's edge. On phones the sheet slides up from the bottom; from 720px it floats in the night field.
@@ -269,6 +278,7 @@ The signature form is the oval, the owl's gaze. Every button and chip is a full 
 - **Do** draw human figures as sparse landmark geometry, the product's own visual language, consistent with the privacy floor.
 - **Do** set all user-facing copy in Persian with Persian numerals, RTL logical properties throughout.
 - **Do** let the owl speak casually (تو), one line at a time, and only claim what the code does.
+- **Do** end lines without a full stop: an alert or a nudge ends in «!», an owl bubble in its blinking eyes, a calm status line in a breathing teal dot (`end-breath`). A full stop inside a line is fine. `web/tests/copy.test.ts` fails on a Persian line that ends in one.
 - **Do** keep motion slow and alive, the world breathes, and honor `prefers-reduced-motion` with settled states.
 - **Do** use the oval as the recurring form for anything that names, alerts, or acts.
 - **Do** keep every control at least 44px tall and every state (loading, empty, error) designed.
@@ -281,10 +291,11 @@ The signature form is the oval, the owl's gaze. Every button and chip is a full 
 - **Don't** use photographed people as hero imagery; the world is illustration and geometry.
 - **Don't** visualize fabricated claims: demonstration data is authored and labeled «نمایشی»; statistics render only from real aggregates.
 - **Don't** use em dashes in any copy.
+- **Don't** write cute captions that narrate an icon or an animation.
 
 ## Polish backlog
 
-Updated 2026-12-04 after the redesign. File paths are under `web/src/`.
+Updated 2026-12-11 after the icon and copy-ending pass. File paths are under `web/src/`.
 
 ### Shipped
 - Teal token family; amber limited to the owl and the named alert; primary actions and chart marks are teal.
@@ -299,12 +310,16 @@ Updated 2026-12-04 after the redesign. File paths are under `web/src/`.
 - Dashboard order: quota, score trend, accuracy, health (week tiles, hour, weekday, blink and distance trends), history, then tips and exercises last. Empty states use the owl and one next step.
 - Landing rebuilt around the landmark-geometry session demo; auth rebuilt as one sheet with error states and password visibility.
 - Notification state chip; snooze action («دقیقه بعد») on the eye-break notification.
+- Notification icons and manifest: owl icon, monochrome badge and a web manifest (`public/icons/`, `public/manifest.webmanifest`).
+- Icon set v2 and posture glyphs with a ghost line; nav, session controls, alert deck and stat tiles carry icons.
+- Copy endings: no final full stop anywhere, alert nudges with «!», the owl's eyes as sign-off, breathing dots on status lines; enforced by a test.
+- Monitor start button moved onto the camera stage with the breathing ring, a camera-off chip and the privacy line; first-visit dashboard state; landing hero in short lines.
 
 ### Open
-- **Notification icons and manifest:** there is a `favicon.svg` but no PNG icon, monochrome badge, or web manifest, so system notifications show the browser's default icon.
 - **Notification explainer:** the "why" before the permission prompt is only a `title` tooltip on the button. Make it a visible line. When blocked, link to per-browser unblock steps.
 - **Firefox and Safari:** they show no notification action buttons. On focus, scroll to the unanswered alert and highlight it. Not built or verified.
-- **Dashboard range filter:** the score trend covers 90 days, the health panel 28. Add one ۷ / ۲۸ / ۹۰ روز control.
+- **Dashboard range filter:** the score trend covers 90 days, the health panel 28. Add one ۷ / ۲۸ / ۹۰ روز control (drawn in the 2026-12-11 preview; needs an API range parameter).
+- **Landing demo cards:** the 2026-12-11 preview splits the demo alert into «دلیلش» and «چی کار کنی» cards; `session-demo.tsx` still shows one card.
 - **Week delta in words:** tiles only say "هفته‌ی قبل: X". Add direction in words ("بهتر از هفته‌ی قبل").
 - **Low-data columns:** hours with a few minutes of data look as solid as full hours. Fade or flag columns under about 10 minutes.
 - **Unused tokens:** `--text-display` and `.btn-danger` are defined but nothing uses them. Use or delete.
