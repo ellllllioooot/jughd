@@ -125,6 +125,9 @@
   font-size: var(--text-3xl);
 }
 .kpi-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-ink-muted);
 }
 .kpi-sub {
@@ -299,4 +302,21 @@
 .dash-card > p,
 .guide-text > p {
   margin: 0;
+}
+
+/* ---- first visit: nothing to chart yet ---- */
+.dash-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+  padding-block: var(--space-12);
+}
+.dash-empty h2 {
+  margin: 0;
+}
+.dash-empty p {
+  margin: 0;
+  max-width: 36ch;
 }

@@ -75,7 +75,7 @@ type Bar = { label: string; value: number; text: string; hint?: string };
 
 /** One series, one hue: bar length is value / of, the number sits beside it. */
 function Bars({ rows, of, name }: { rows: Bar[]; of: number; name: string }) {
-  if (!rows.length) return <p className="muted small">هنوز داده‌ای نیست.</p>;
+  if (!rows.length) return <p className="muted small">هنوز داده‌ای نیست</p>;
   return (
     <ul className="adm-bars" aria-label={name}>
       {rows.map((r) => (
@@ -138,7 +138,7 @@ function Overview() {
         <Owl size={56} />
         <div className="dash-head-title">
           <h1>آمار نمایشگاه</h1>
-          <p className="muted">کی QR رو اسکن کرد، تا کجا رفت و کجا ول کرد. هر دقیقه خودش تازه می‌شه.</p>
+          <p className="muted">کی QR رو اسکن کرد، تا کجا رفت و کجا ول کرد. هر دقیقه خودش تازه می‌شه</p>
         </div>
       </header>
 
@@ -199,7 +199,7 @@ function Overview() {
 
           <Card
             title="قیف: هر مرحله چند نفر رسیدن"
-            note="دو ردیف اول مرورگرها رو می‌شمره و بقیه حساب‌های مهمون رو. درصد نسبت به ردیف اوله."
+            note="دو ردیف اول مرورگرها رو می‌شمره و بقیه حساب‌های مهمون رو. درصد نسبت به ردیف اوله"
           >
             {(() => {
               const steps = [
@@ -226,7 +226,7 @@ function Overview() {
             })()}
           </Card>
 
-          <Card title="کجا موندن" note="آخرین مرحله‌ای که هر مهمون بهش رسید.">
+          <Card title="کجا موندن" note="آخرین مرحله‌ای که هر مهمون بهش رسید">
             <Bars
               name="کجا موندن"
               of={guests}
@@ -239,7 +239,7 @@ function Overview() {
           </Card>
 
           <div className="adm-grid">
-            <Card title="تا کدوم پاپ‌آپ خوندن" note="از بین اونایی که QR رو باز کردن.">
+            <Card title="تا کدوم پاپ‌آپ خوندن" note="از بین اونایی که QR رو باز کردن">
               <Bars
                 name="پاپ‌آپ‌ها"
                 of={data.visitors.opened}
@@ -251,7 +251,7 @@ function Overview() {
               />
             </Card>
 
-            <Card title="چقدر پایش شدن" note="فقط مهمون‌هایی که جلسه داشتن.">
+            <Card title="چقدر پایش شدن" note="فقط مهمون‌هایی که جلسه داشتن">
               {(() => {
                 const total = data.minutes.reduce((s, m) => s + m.count, 0);
                 return (
@@ -274,7 +274,7 @@ function Overview() {
 
             <Card
               title="سهم هر حالت از زمان پایش"
-              note="چند حالت می‌تونن با هم باشن، برای همین جمعشون ۱۰۰ نمی‌شه."
+              note="چند حالت می‌تونن با هم باشن، برای همین جمعشون ۱۰۰ نمی‌شه"
             >
               <Bars
                 name="سهم حالت‌ها"
@@ -319,10 +319,10 @@ function Overview() {
 
           <Card
             title="هشدارها"
-            note="درست و اشتباه همون جوابیه که خود کاربر به هشدار داد. سهم اشتباه از بین هشدارهای جواب‌داده‌ست."
+            note="درست و اشتباه همون جوابیه که خود کاربر به هشدار داد. سهم اشتباه از بین هشدارهای جواب‌داده‌ست"
           >
             {data.alerts.length === 0 ? (
-              <p className="muted small">هنوز هشداری نیست.</p>
+              <p className="muted small">هنوز هشداری نیست</p>
             ) : (
               <div className="adm-table">
                 <table>
@@ -355,10 +355,10 @@ function Overview() {
 
           <Card
             title="دستگاه‌ها"
-            note="بارگذاری یعنی از باز شدن دوربین تا آماده شدن مدل. فریم میانه‌ی ۳۰ ثانیه‌ی اول پایشه."
+            note="بارگذاری یعنی از باز شدن دوربین تا آماده شدن مدل. فریم میانه‌ی ۳۰ ثانیه‌ی اول پایشه"
           >
             {data.devices.length === 0 ? (
-              <p className="muted small">هنوز داده‌ای نیست.</p>
+              <p className="muted small">هنوز داده‌ای نیست</p>
             ) : (
               <div className="adm-table">
                 <table>
@@ -393,7 +393,7 @@ function Overview() {
 
           <Card title="روز به روز">
             {data.daily.length === 0 ? (
-              <p className="muted small">هنوز داده‌ای نیست.</p>
+              <p className="muted small">هنوز داده‌ای نیست</p>
             ) : (
               <div className="adm-table">
                 <table>
@@ -418,9 +418,9 @@ function Overview() {
             )}
           </Card>
 
-          <Card title="آخرین مهمون‌ها" note="۱۰۰ تای آخر. ستون هشدار: کل هشدارها و توی پرانتز اونایی که کاربر گفت اشتباهه.">
+          <Card title="آخرین مهمون‌ها" note="۱۰۰ تای آخر. ستون هشدار: کل هشدارها و توی پرانتز اونایی که کاربر گفت اشتباهه">
             {data.recent.length === 0 ? (
-              <p className="muted small">هنوز مهمونی نیومده.</p>
+              <p className="muted small">هنوز مهمونی نیومده</p>
             ) : (
               <div className="adm-table">
                 <table>

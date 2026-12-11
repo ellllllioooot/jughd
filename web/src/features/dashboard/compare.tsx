@@ -113,9 +113,9 @@ export function SessionCompare({ sessionId, heading: H = "h2" }: { sessionId?: s
     <section className="card compare" aria-labelledby="compare-title">
       <H id="compare-title">نسبت به جلسه‌های قبلت</H>
       <p className="compare-lead">
-        {better.length > 0 && <>این جلسه تو {list(better)} بهتر از قبل بودی. </>}
-        {worse.length > 0 && <>{list(worse)} یه کم عقب موند. </>}
-        {better.length === 0 && worse.length === 0 && <>تقریباً مثل همیشه بودی.</>}
+        {better.length > 0 && <>این جلسه تو {list(better)} بهتر از قبل بودی </>}
+        {worse.length > 0 && <>{list(worse)} یه کم عقب موند </>}
+        {better.length === 0 && worse.length === 0 && <>تقریباً مثل همیشه بودی</>}
       </p>
       <div className="compare-scroll">
         <table>

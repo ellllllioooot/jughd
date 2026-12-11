@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from "../features/auth/auth-context";
 import { RequireAuth } from "./protected";
 import { ErrorBoundary } from "./error-boundary";
 import { Owl } from "../design/owl";
+import { Icon } from "../design/icons";
 import { fa } from "../design/persian";
 import "./app.css";
 
@@ -31,8 +32,14 @@ function Header() {
         {user ? (
           <>
             <nav className="app-nav" aria-label="بخش‌ها">
-              <NavLink to="/monitor">پایش</NavLink>
-              <NavLink to="/dashboard">داشبورد</NavLink>
+              <NavLink to="/monitor">
+                <Icon name="watch" size={20} live />
+                پایش
+              </NavLink>
+              <NavLink to="/dashboard">
+                <Icon name="dashboard" size={20} />
+                داشبورد
+              </NavLink>
               {user.admin && <NavLink to="/admin">آمار</NavLink>}
             </nav>
             <div className="app-header-end">
@@ -55,6 +62,7 @@ function Header() {
                     navigate("/", { replace: true });
                   }}
                 >
+                  <Icon name="logout" size={18} />
                   خروج
                 </button>
               )}

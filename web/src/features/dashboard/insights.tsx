@@ -10,6 +10,7 @@ import {
 } from "../../content";
 import { fa } from "../../design/persian";
 import { PanelError, PanelLoading } from "./panel-state";
+import { Icon } from "../../design/icons";
 import "./dashboard.css";
 
 /* ---- trend chart (dataviz: single series, no legend; hover crosshair+tooltip;
@@ -212,11 +213,14 @@ function AccuracyTile({
       <div className="kpi-value" data-size="lg">
         {rate === null ? "هنوز نه" : `${fa(Math.round(rate * 100))}٪`}
       </div>
-      <div className="kpi-label">دقت هشدارها</div>
+      <div className="kpi-label">
+        <Icon name="check" size={18} />
+        دقت هشدارها
+      </div>
       <div className="kpi-sub">
         {confirmed === 0
-          ? "هنوز به هیچ هشداری جواب ندادی. با هر جواب این عدد دقیق‌تر می‌شه."
-          : `از ${fa(confirmed)} هشداری که جواب دادی، ${fa(real)} تا درست بود.`}
+          ? "هنوز به هیچ هشداری جواب ندادی. با هر جواب این عدد دقیق‌تر می‌شه"
+          : `از ${fa(confirmed)} هشداری که جواب دادی، ${fa(real)} تا درست بود`}
       </div>
     </div>
   );
@@ -290,7 +294,7 @@ export function InsightsPanel({ summary, error }: { summary: DashboardSummary | 
       <section className="card dash-card">
         <h2>روند امتیاز وضعیت</h2>
         {summary.postureScoreTrend.length === 0 ? (
-          <p className="small muted">هنوز جلسه‌ای نداشتی. بعد از اولین جلسه، روندت اینجا میاد.</p>
+          <p className="small muted">هنوز جلسه‌ای نداشتی. بعد از اولین جلسه، روندت اینجا میاد</p>
         ) : (
           <TrendChart
             data={summary.postureScoreTrend.map((d) => ({ date: d.date, value: d.postureScore }))}

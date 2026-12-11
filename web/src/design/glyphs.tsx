@@ -1,27 +1,22 @@
 import type { AlertCategory } from "../lib/api";
+import { Shape, type IconShape } from "./icons";
 
 /* Category silhouettes drawn as landmark geometry (joints + bones), the product's own
-   visual language: a category is never named without its shape (Name-and-Shape Pair). */
-const SHAPES: Record<AlertCategory, { bones: string; joints: [number, number][]; head: [number, number] }> = {
+   visual language: a category is never named without its shape (Name-and-Shape Pair).
+   The ghost line is where you sat when calibrated; the bright one is where you are now. */
+const HEAD = (x: number, y: number) => `M${x - 2.75} ${y}a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0-5.5 0`;
+
+const SHAPES: Record<AlertCategory, IconShape> = {
   // side view, head pushed forward of the shoulders
-  NECK: { bones: "M10 22 V13 L15 9.5", joints: [[10, 22], [10, 13]], head: [17.5, 7] },
+  NECK: { g: `M10 21V12 ${HEAD(10, 7.5)}`, d: "M10 21V13", dots: "M10 21h.01 M10 13h.01", m: `M10 13l4.5-3.5 ${HEAD(16.5, 7)}`, cls: "drift" },
   // front view, shoulders rolled down and in
-  SHOULDER: { bones: "M3.5 16 Q12 10 20.5 16 M12 12.2 V9.5", joints: [[3.5, 16], [20.5, 16]], head: [12, 6.5] },
+  SHOULDER: { g: "M3.5 14h17", d: `M12 13V10 ${HEAD(12, 6.5)}`, m: "M3.5 17Q12 10 20.5 17", md: "M3.5 17h.01 M20.5 17h.01", cls: "grow" },
   // side view, rounded back
-  SLOUCH: { bones: "M9 22 Q17 16 12.5 10", joints: [[9, 22], [12.5, 10]], head: [14.5, 6.8] },
+  SLOUCH: { g: `M10 21V11 ${HEAD(10, 7)}`, dots: "M9 21h.01", m: `M9 21Q17 16 12.5 10 ${HEAD(14.5, 6.8)}`, md: "M12.5 10h.01", cls: "drift" },
   // front view, trunk tipped to one side with the shoulder line rolled with it
-  LEAN: { bones: "M11 22 L14.5 12 M9.3 10.2 L19.7 13.8", joints: [[11, 22], [9.3, 10.2], [19.7, 13.8]], head: [16.3, 6.8] },
+  LEAN: { g: "M12 21V11 M6.5 11.5h11", dots: "M12 21h.01", m: `M12 21V11 M6.5 11.5h11 ${HEAD(12, 6.6)}`, md: "M6.5 11.5h.01 M17.5 11.5h.01", cls: "tilt" },
 };
 
-export function CategoryGlyph({ category, size = 20 }: { category: AlertCategory; size?: number }) {
-  const s = SHAPES[category];
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden style={{ flex: "none" }}>
-      <path d={s.bones} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      {s.joints.map(([x, y]) => (
-        <circle key={`${x},${y}`} cx={x} cy={y} r="1.6" fill="currentColor" />
-      ))}
-      <circle cx={s.head[0]} cy={s.head[1]} r="2.7" fill="none" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
+export function CategoryGlyph({ category, size = 20, live = false }: { category: AlertCategory; size?: number; live?: boolean }) {
+  return <Shape s={SHAPES[category]} size={size} live={live} />;
 }

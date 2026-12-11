@@ -7,7 +7,7 @@ import type { AlertEvent, PostureState, TimelineStats } from "../../engine/alert
 import { CATEGORIES, EYE, type Category } from "../../engine/thresholds";
 import { api, type Session } from "../../lib/api";
 import { toPersianError } from "../../lib/errors";
-import { ALERT_CUE_FA, CATEGORY_FA } from "../../lib/messages";
+import { ALERT_CUE_FA, ALERT_FIX_FA, ALERT_NAME_FA, CATEGORY_FA } from "../../lib/messages";
 import { EXERCISES, rankByAlertMix } from "../../content";
 import { ContentList } from "../dashboard/insights";
 import { SessionCompare } from "../dashboard/compare";
@@ -31,6 +31,7 @@ import { useAuth } from "../auth/auth-context";
 import { fa, faDuration } from "../../design/persian";
 import { OwlGuide } from "../../design/guide";
 import { CategoryGlyph } from "../../design/glyphs";
+import { Icon } from "../../design/icons";
 import { CalibrationFrame, CalibrationGuide } from "./calibration";
 import { LiveStrip, Ribbon, SessionControls, SessionNotice, StageBadge, clockFa, type Posture } from "./session";
 import { BREAK_COPY, BreakMessage } from "./eye-break";
@@ -42,9 +43,9 @@ type Phase = "idle" | "calibrating" | "running" | "ended";
 type Verdict = "REAL" | "FALSE";
 
 const CAMERA_ERRORS: Record<string, string> = {
-  NotAllowedError: "اجازه‌ی دوربین رو ندادی. از آیکون قفل کنار آدرس سایت دوربین رو آزاد کن و دوباره امتحان کن.",
-  NotFoundError: "روی این دستگاه دوربینی پیدا نکردم.",
-  NotReadableError: "دوربین دست یه برنامه‌ی دیگه‌ست. اونو ببند و دوباره امتحان کن.",
+  NotAllowedError: "اجازه‌ی دوربین رو ندادی. از آیکون قفل کنار آدرس سایت دوربین رو آزاد کن و دوباره امتحان کن",
+  NotFoundError: "روی این دستگاه دوربینی پیدا نکردم",
+  NotReadableError: "دوربین دست یه برنامه‌ی دیگه‌ست. اونو ببند و دوباره امتحان کن",
 };
 
 // skeleton the engine actually measures: ears, nose, shoulders (MediaPipe pose indices)
@@ -289,7 +290,7 @@ export default function MonitorPage() {
         if (document.hidden || !document.hasFocus()) {
           void notifyUser({
             title: `جغد: ${CATEGORY_FA[alert.category]}`,
-            body: `${ALERT_CUE_FA[alert.category]} درست گفتم؟`,
+            body: `${ALERT_CUE_FA[alert.category]}\nدرست گفتم؟`,
             tag: "posture-alert",
             verdictFor: alert.id,
           });
@@ -316,8 +317,8 @@ export default function MonitorPage() {
       );
       setError(
         cameraOn
-          ? "مدل تشخیص بار نشد. اینترنتتو چک کن و صفحه رو دوباره باز کن."
-          : CAMERA_ERRORS[name] ?? "به دوربین نرسیدم. یه بار دیگه امتحان کن."
+          ? "مدل تشخیص بار نشد. اینترنتتو چک کن و صفحه رو دوباره باز کن"
+          : CAMERA_ERRORS[name] ?? "به دوربین نرسیدم. یه بار دیگه امتحان کن"
       );
     } finally {
       setBusy(false);
@@ -334,7 +335,7 @@ export default function MonitorPage() {
       const b = await engine.calibrate().catch(() => null);
       if (!b) {
         track("calibrate_fail");
-        setError(`نشد ثبتش کنم. این ${fa(2)} ثانیه ثابت و روبه‌روی دوربین بشین و دوباره امتحان کن.`);
+        setError(`نشد ثبتش کنم. این ${fa(2)} ثانیه ثابت و روبه‌روی دوربین بشین و دوباره امتحان کن`);
         return;
       }
       const res = await api.createBaseline({ landmarks: b.landmarks, torsoScale: b.torsoScale, face: b.face });
@@ -365,7 +366,7 @@ export default function MonitorPage() {
       const remaining = quota ? quota.limitSeconds - quota.usedSeconds : Infinity;
       if (remaining < 1800) {
         const left = user?.guest ? "زمان پایشت" : "سهمیه‌ی این ماهت";
-        setQuotaWarning(`کمتر از ${fa(Math.max(1, Math.round(remaining / 60)))} دقیقه از ${left} مونده.`);
+        setQuotaWarning(`کمتر از ${fa(Math.max(1, Math.round(remaining / 60)))} دقیقه از ${left} مونده`);
       }
 
       // categories you keep marking false alert a bit later; failing to fetch keeps the defaults
@@ -462,8 +463,8 @@ export default function MonitorPage() {
       <main className="page monitor-unsupported">
         <h1 className="visually-hidden">پایش وضعیت بدن</h1>
         <OwlGuide mood="shy" say="unsupported" size={88}>
-          <strong>این مرورگر از پسش برنمیاد.</strong>
-          <p>برای پایش به دوربین نیاز دارم و این مرورگر بهم نمی‌دش. با کروم، فایرفاکس یا اج بیا.</p>
+          <strong>این مرورگر از پسش برنمیاد</strong>
+          <p>برای پایش به دوربین نیاز دارم و این مرورگر بهم نمی‌دش. با کروم، فایرفاکس یا اج بیا</p>
         </OwlGuide>
       </main>
     );
@@ -475,19 +476,19 @@ export default function MonitorPage() {
   if (notifyPerm === "denied" && "Notification" in window) {
     notices.push({
       id: "notify",
-      text: "اعلان‌ها برای این سایت بسته‌ست، پس وقتی تو یه تب یا برنامه‌ی دیگه‌ای هشدارها رو نمی‌بینی. از آیکون قفل کنار آدرس سایت اعلان رو روشن کن.",
+      text: "اعلان‌ها برای این سایت بسته‌ست، پس وقتی تو یه تب یا برنامه‌ی دیگه‌ای هشدارها رو نمی‌بینی. از آیکون قفل کنار آدرس سایت اعلان رو روشن کن",
     });
   }
   if (relaxed.length > 0) {
     notices.push({
       id: "relaxed",
-      text: `چند بار گفتی هشدار ${relaxed.map((c) => `«${CATEGORY_FA[c]}»`).join("، ")} الکی بوده، برای همین این جلسه یه کم دیرتر بهش گیر می‌دم.`,
+      text: `چند بار گفتی هشدار ${relaxed.map((c) => `«${CATEGORY_FA[c]}»`).join("، ")} الکی بوده، برای همین این جلسه یه کم دیرتر بهش گیر می‌دم`,
     });
   }
   if (backgroundDelayed) {
     notices.push({
       id: "background",
-      text: "وقتی این تب پشت بقیه‌ست ممکنه دیرتر ببینمت. برای دقت بیشتر بازش نگه دار.",
+      text: "وقتی این تب پشت بقیه‌ست ممکنه دیرتر ببینمت. برای دقت بیشتر بازش نگه دار",
     });
   }
 
@@ -514,9 +515,20 @@ export default function MonitorPage() {
             {phase === "idle" && (
               <div className="stage-idle">
                 <CalibrationFrame personPresent={false} calibrating={false} />
-                <p className="small muted">
-                  {busy ? "دارم دوربینو روشن می‌کنم…" : "دوربین خاموشه. تصویرت فقط همین‌جا روی دستگاهت پردازش می‌شه."}
-                </p>
+                <span className="chip stage-off">
+                  <Icon name="camera-off" size={18} />
+                  دوربین خاموشه
+                </span>
+                <div className="stage-start">
+                  <button className={`btn btn-primary btn-lg${busy ? "" : " btn-ring"}`} onClick={startCamera} disabled={busy}>
+                    {busy ? <span className="spinner" aria-hidden /> : <Icon name="camera" size={22} live />}
+                    {busy ? "دارم دوربینو روشن می‌کنم…" : "روشن کردن دوربین"}
+                  </button>
+                  <p className="small muted stage-privacy">
+                    <Icon name="device" size={18} />
+                    تصویرت فقط روی همین دستگاه پردازش می‌شه
+                  </p>
+                </div>
               </div>
             )}
             {phase === "calibrating" && <CalibrationFrame personPresent={personPresent} calibrating={calibrating} />}
@@ -558,35 +570,26 @@ export default function MonitorPage() {
 
   function renderGuide() {
     if (phase === "idle") {
-      const startBtn = (
-        <button className="btn btn-primary" onClick={startCamera} disabled={busy}>
-          {busy && <span className="spinner" aria-hidden />}
-          {busy ? "یه لحظه…" : "روشن کردن دوربین"}
-        </button>
-      );
       if (error) {
         return (
-          <OwlGuide mood="shy" say={`e:${error}`} role="alert" actions={startBtn}>
-            <strong>یه چیزی درست پیش نرفت.</strong>
+          <OwlGuide mood="shy" say={`e:${error}`} role="alert">
+            <strong>یه چیزی درست پیش نرفت</strong>
             <p>{error}</p>
           </OwlGuide>
         );
       }
       if (busy) {
         return (
-          <OwlGuide mood="peek" say="loading" actions={startBtn}>
+          <OwlGuide mood="peek" say="loading">
             <strong>دارم آماده می‌شم…</strong>
-            <p>دوربین و مدل تشخیص دارن بار می‌شن. بار اول چند ثانیه طول می‌کشه.</p>
+            <p>دوربین و مدل تشخیص دارن بار می‌شن. بار اول چند ثانیه طول می‌کشه</p>
           </OwlGuide>
         );
       }
       return (
-        <OwlGuide mood="watch" say="intro" actions={startBtn}>
-          <strong>سلام! من جغدم.</strong>
-          <p>
-            از توی دوربین فقط چند تا نقطه‌ی سر و شونه‌تو دنبال می‌کنم. هر وقت قوز کردی یا سرت رفت جلو، بهت
-            می‌گم و دلیلشم می‌گم. تصویرت از این دستگاه بیرون نمی‌ره.
-          </p>
+        <OwlGuide mood="watch" say="intro">
+          <strong>سلام! من جغدم</strong>
+          <p>دوربینو روشن کن و یه بار صاف بشین! حالت درستتو یاد می‌گیرم، بعدش فقط وقتی لازمه صدات می‌کنم</p>
         </OwlGuide>
       );
     }
@@ -619,22 +622,22 @@ export default function MonitorPage() {
       if (quotaEnded) {
         return (
           <OwlGuide mood="sleep" say="quota-ended" actions={actions}>
-            <strong>{user?.guest ? "زمان پایشت تموم شد." : "سهمیه‌ی این ماهت تموم شد."}</strong>
+            <strong>{user?.guest ? "زمان پایشت تموم شد" : "سهمیه‌ی این ماهت تموم شد"}</strong>
             <p>
               {user?.guest
-                ? "خلاصه‌ی این جلسه ذخیره شده و همه‌ی داده‌هات سر جاشه."
-                : "خلاصه‌ی این جلسه ذخیره شده. از اول ماه بعد دوباره با هم شروع می‌کنیم."}
+                ? "خلاصه‌ی این جلسه ذخیره شده و همه‌ی داده‌هات سر جاشه"
+                : "خلاصه‌ی این جلسه ذخیره شده. از اول ماه بعد دوباره با هم شروع می‌کنیم"}
             </p>
           </OwlGuide>
         );
       }
       return (
         <OwlGuide mood="happy" say="ended" actions={actions}>
-          <strong>تموم شد. اینم خلاصه‌ی جلسه‌ت.</strong>
+          <strong>تموم شد. اینم خلاصه‌ی جلسه‌ت</strong>
           <p>
             {pendingCount > 0
-              ? "هنوز به چند تا هشدار جواب ندادی. الانم می‌تونی، دقت هشدارهام توی داشبورد از همین جوابا درمیاد."
-              : "همه‌چی ثبت شد. روند چند روزتو توی داشبورد می‌بینی."}
+              ? "هنوز به چند تا هشدار جواب ندادی. الانم می‌تونی، دقت هشدارهام توی داشبورد از همین جوابا درمیاد"
+              : "همه‌چی ثبت شد. روند چند روزتو توی داشبورد می‌بینی"}
           </p>
         </OwlGuide>
       );
@@ -677,19 +680,19 @@ export default function MonitorPage() {
     if (posture.state === "deviation" && posture.category) {
       return (
         <OwlGuide mood="alert" say={`dev:${posture.category}`}>
-          <strong>{CATEGORY_FA[posture.category]}</strong>
-          <p>{ALERT_CUE_FA[posture.category]}</p>
+          <strong>{ALERT_NAME_FA[posture.category]}</strong>
+          <p>{ALERT_FIX_FA[posture.category]}</p>
         </OwlGuide>
       );
     }
     if (thanks) {
       return (
         <OwlGuide mood="happy" say={`thanks:${thanks}`}>
-          <strong>{thanks === "REAL" ? "مرسی، ثبت شد." : "حق با توئه، ثبتش کردم."}</strong>
+          <strong>{thanks === "REAL" ? "مرسی، ثبت شد" : "حق با توئه، ثبتش کردم"}</strong>
           <p>
             {thanks === "REAL"
-              ? "دقت هشدارهامو از روی همین جوابا توی داشبورد می‌بینی."
-              : "این هشدار تو تمرین‌هایی که آخر جلسه پیشنهاد می‌دم حساب نمی‌شه."}
+              ? "دقت هشدارهامو از روی همین جوابا توی داشبورد می‌بینی"
+              : "این هشدار تو تمرین‌هایی که آخر جلسه پیشنهاد می‌دم حساب نمی‌شه"}
           </p>
         </OwlGuide>
       );
@@ -698,7 +701,7 @@ export default function MonitorPage() {
       return (
         <OwlGuide mood="sleep" say="off-task">
           <strong>سرت گرم یه کار دیگه‌ست؟</strong>
-          <p>تا وقتی رو به مانیتور نیستی چیزی حساب نمی‌کنم. برگشتی سر کار، دوباره حواسم هست.</p>
+          <p>تا وقتی رو به مانیتور نیستی چیزی حساب نمی‌کنم. برگشتی سر کار، دوباره حواسم هست</p>
         </OwlGuide>
       );
     }
@@ -706,14 +709,14 @@ export default function MonitorPage() {
       return (
         <OwlGuide mood="sleep" say="paused">
           <strong>کجا رفتی؟</strong>
-          <p>هر وقت برگشتی جلوی دوربین ادامه می‌دیم. این وقفه از سهمیه‌ت کم نمی‌شه و تو امتیاز هم حساب نمی‌شه.</p>
+          <p>هر وقت برگشتی جلوی دوربین ادامه می‌دیم. این وقفه از سهمیه‌ت کم نمی‌شه و تو امتیاز هم حساب نمی‌شه</p>
         </OwlGuide>
       );
     }
     return (
       <OwlGuide mood="watch" say="ok">
-        <strong>صاف بشین، من حواسم هست.</strong>
-        <p>هر وقت قوز کنی یا سرت بره جلو، همین‌جا بهت می‌گم.</p>
+        <strong>صاف بشین، من حواسم هست</strong>
+        <p>هر وقت قوز کنی یا سرت بره جلو، همین‌جا بهت می‌گم</p>
       </OwlGuide>
     );
   }
@@ -748,7 +751,7 @@ export default function MonitorPage() {
         <Ribbon samples={samplesRef.current} marks={marksRef.current} />
 
         {cats.length === 0 ? (
-          <p className="muted">توی این جلسه هشداری لازم نشد.</p>
+          <p className="muted">توی این جلسه هشداری لازم نشد</p>
         ) : (
           <ul className="summary-cats">
             {cats.map((c) => (

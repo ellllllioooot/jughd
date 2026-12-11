@@ -40,7 +40,7 @@ export function CalibrationGuide({ personPresent, hasBaseline, busy, calibrating
   if (error) {
     return (
       <OwlGuide mood="shy" say={`e:${error}`} role="alert" actions={actions}>
-        <strong>یه چیزی درست پیش نرفت.</strong>
+        <strong>یه چیزی درست پیش نرفت</strong>
         <p>{error}</p>
       </OwlGuide>
     );
@@ -49,23 +49,23 @@ export function CalibrationGuide({ personPresent, hasBaseline, busy, calibrating
     return (
       <OwlGuide mood="watch" say="calibrating" actions={actions}>
         <strong>ثابت بمون…</strong>
-        <p>{fa(2)} ثانیه همین‌جوری بمون، دارم حالت درستتو یاد می‌گیرم.</p>
+        <p>{fa(2)} ثانیه همین‌جوری بمون، دارم حالت درستتو یاد می‌گیرم</p>
       </OwlGuide>
     );
   }
   if (!personPresent) {
     return (
       <OwlGuide mood="watch" say="absent" actions={actions}>
-        <strong>هنوز نمی‌بینمت.</strong>
-        <p>جوری بشین که سر و شونه‌هات توی قاب باشن. خطچین روی تصویر کمکت می‌کنه.</p>
+        <strong>هنوز نمی‌بینمت</strong>
+        <p>جوری بشین که سر و شونه‌هات توی قاب باشن. خطچین روی تصویر کمکت می‌کنه</p>
       </OwlGuide>
     );
   }
   if (hasBaseline) {
     return (
       <OwlGuide mood="happy" say="ready" actions={actions}>
-        <strong>حالت درستتو یادمه.</strong>
-        <p>هر وقت آماده بودی جلسه رو شروع کن. اگه جای دوربین، صندلی یا میز عوض شده، اول دوباره ثبتش کن.</p>
+        <strong>حالت درستتو یادمه</strong>
+        <p>هر وقت آماده بودی جلسه رو شروع کن. اگه جای دوربین، صندلی یا میز عوض شده، اول دوباره ثبتش کن</p>
       </OwlGuide>
     );
   }
@@ -73,7 +73,7 @@ export function CalibrationGuide({ personPresent, hasBaseline, busy, calibrating
     <OwlGuide mood="watch" say="present" actions={actions}>
       <strong>دیدمت!</strong>
       <p>
-        صاف و راحت بشین، شونه‌ها رها، مستقیم به دوربین نگاه کن. بعد دکمه رو بزن و {fa(2)} ثانیه تکون نخور.
+        صاف و راحت بشین، شونه‌ها رها، مستقیم به دوربین نگاه کن. بعد دکمه رو بزن و {fa(2)} ثانیه تکون نخور
       </p>
     </OwlGuide>
   );

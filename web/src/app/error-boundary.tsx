@@ -32,8 +32,8 @@ export class ErrorBoundary extends Component<Props, State> {
               </button>
             }
           >
-            <strong>اوه، یه چیزی خراب شد.</strong>
-            <p>تقصیر تو نیست. صفحه رو دوباره باز کن، معمولاً درست می‌شه.</p>
+            <strong>اوه، یه چیزی خراب شد</strong>
+            <p>تقصیر تو نیست. صفحه رو دوباره باز کن، معمولاً درست می‌شه</p>
           </OwlGuide>
         </main>
       );

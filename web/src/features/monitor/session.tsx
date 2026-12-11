@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CATEGORY_FA } from "../../lib/messages";
 import { fa } from "../../design/persian";
 import { CategoryGlyph } from "../../design/glyphs";
+import { Icon } from "../../design/icons";
 import type { PostureState } from "../../engine/alert-manager";
 import type { Category } from "../../engine/thresholds";
 import type { LiveReading } from "../../engine/engine";
@@ -160,11 +161,13 @@ export function SessionControls({
         {notifyPerm === "denied" && <span className="chip">اعلان: بسته</span>}
         {notifyPerm === "default" && (
           <button className="btn btn-sm" onClick={onEnableNotify} title="برای هشدار وقتی تو یه تب دیگه‌ای">
+            <Icon name="bell" size={18} live />
             روشن کردن اعلان‌ها
           </button>
         )}
       </div>
       <button className="btn btn-ghost" onClick={onEnd}>
+        <Icon name="stop" size={18} />
         پایان جلسه
       </button>
     </div>

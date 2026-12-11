@@ -45,11 +45,11 @@ export function EyeSummary({ stats }: { stats: EyeStats }) {
         <a href={EYE.tooCloseCitation.url} target="_blank" rel="noreferrer">
           Jaschinski-Kruza، {fa(1991)}
         </a>
-        ).
+        )
       </p>
       <p className="small muted">
         این عددها رو از تصویر دوربین تخمین زدم و تشخیص پزشکی نیستن. فاصله بسته به دوربین ممکنه تا حدود
-        یک‌چهارم خطا داشته باشه. اگه درد، خشکی یا تاری دید داری، با پزشک یا بینایی‌سنج مشورت کن.
+        یک‌چهارم خطا داشته باشه. اگه درد، خشکی یا تاری دید داری، با پزشک یا بینایی‌سنج مشورت کن
       </p>
     </div>
   );

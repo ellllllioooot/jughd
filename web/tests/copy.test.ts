@@ -39,3 +39,23 @@ describe("Persian copy review (T051 / constitution VII)", () => {
     expect(PERSIAN.test(faDuration(3661))).toBe(true);
   });
 });
+
+// Copy rule (2026-12-11): no line ends in a full stop. Alerts end in "!", owl lines in its eyes.
+describe("no final full stop in Persian copy", () => {
+  it("messages and every screen", () => {
+    const files = import.meta.glob<string>("../src/**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
+    expect(Object.keys(files).length).toBeGreaterThan(20);
+    const hits: string[] = [];
+    for (const [file, text] of Object.entries(files)) {
+      text
+        .split("\n")
+        .forEach((line, i) => {
+          if (/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(line)) return;
+          const literal = /[؀-ۿ)»]\.["'`]/.test(line);
+          const jsxText = file.endsWith(".tsx") && /[؀-ۿ)»]\.\s*</.test(line);
+          if (literal || jsxText) hits.push(`${file}:${i + 1}`);
+        });
+    }
+    expect(hits).toEqual([]);
+  });
+});

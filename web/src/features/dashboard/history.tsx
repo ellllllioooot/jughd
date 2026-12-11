@@ -70,7 +70,7 @@ export function HistoryList() {
             </Link>
           }
         >
-          <p>هنوز جلسه‌ای نداشتی. هر جلسه‌ای که تموم کنی اینجا میاد.</p>
+          <p>هنوز جلسه‌ای نداشتی. هر جلسه‌ای که تموم کنی اینجا میاد</p>
         </OwlGuide>
       )}
       {sessions && sessions.length > 0 && (
@@ -94,7 +94,7 @@ export function HistoryList() {
                   <div className="history-detail">
                     <p className="small muted">{STATUS_FA[detail.session.status]}</p>
                     {detail.alerts.length === 0 ? (
-                      <p className="small">این جلسه هشداری نداشت.</p>
+                      <p className="small">این جلسه هشداری نداشت</p>
                     ) : (
                       <ul className="alert-list">
                         {detail.alerts.map((a) => (

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { AlertVerdict } from "../../lib/api";
-import { ALERT_CUE_FA, CATEGORY_FA } from "../../lib/messages";
+import { ALERT_FIX_FA, ALERT_NAME_FA, CATEGORY_FA } from "../../lib/messages";
 import type { AlertEvent } from "../../engine/alert-manager";
 import { CategoryGlyph } from "../../design/glyphs";
+import { Icon } from "../../design/icons";
 import { fa } from "../../design/persian";
 import { prefersReducedMotion } from "../../design/motion";
 
@@ -64,7 +65,7 @@ export function AlertDeck({
       </div>
 
       {alerts.length === 0 && (
-        <p className="muted small">هنوز هشداری نبوده. هر وقت چیزی دیدم همین‌جا ازت می‌پرسم درست دیدم یا نه.</p>
+        <p className="muted small">هنوز هشداری نبوده. هر وقت چیزی دیدم همین‌جا ازت می‌پرسم درست دیدم یا نه</p>
       )}
 
       {pending.length > 0 && (
@@ -82,20 +83,22 @@ export function AlertDeck({
                 <div className="deck-body">
                   <div className="row spread">
                     <span className="chip chip-alert">
-                      <CategoryGlyph category={a.category} size={18} />
-                      {CATEGORY_FA[a.category]}
+                      <CategoryGlyph category={a.category} size={18} live />
+                      {ALERT_NAME_FA[a.category]}
                     </span>
                     <time className="xs muted num" dateTime={new Date(a.occurredAt).toISOString()}>
                       {clock(a.occurredAt)}
                     </time>
                   </div>
-                  <p className="deck-cue">{ALERT_CUE_FA[a.category]}</p>
-                  <p className="small muted">درست دیدم؟ جوابت دقت هشدارهامو توی داشبورد می‌سازه.</p>
+                  <p className="deck-cue">{ALERT_FIX_FA[a.category]}</p>
+                  <p className="small muted">درست دیدم؟ جوابت دقت هشدارهامو توی داشبورد می‌سازه</p>
                   <div className="row wrap">
                     <button ref={yesRef} className="btn btn-primary btn-sm" onClick={() => answer(a.id, "REAL")}>
+                      <Icon name="check" size={18} live />
                       آره، درست بود
                     </button>
                     <button className="btn btn-sm" onClick={() => answer(a.id, "FALSE")}>
+                      <Icon name="cross" size={18} />
                       نه، اشتباه بود
                     </button>
                   </div>
@@ -105,7 +108,7 @@ export function AlertDeck({
           ))}
         </div>
       )}
-      {pending.length > 3 && <p className="xs muted">{fa(pending.length - 3)} تای دیگه هم پشتش منتظره.</p>}
+      {pending.length > 3 && <p className="xs muted">{fa(pending.length - 3)} تای دیگه هم پشتش منتظره</p>}
 
       {answered.length > 0 && (
         <details className="tally">

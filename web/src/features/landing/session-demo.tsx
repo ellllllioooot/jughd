@@ -24,7 +24,7 @@ type Scene = {
   mood: OwlMood;
 };
 
-const OK_SAY = "صاف بشین، من حواسم هست.";
+const OK_SAY = "صاف بشین، من حواسم هست";
 
 const INITIAL: Scene = {
   bent: false,
@@ -45,7 +45,7 @@ const POSTER: Scene = {
   card: "up",
   score: 91,
   cm: 51,
-  say: "سرت رفته جلو.",
+  say: "سرت رفته جلو",
   mood: "alert",
 };
 
@@ -53,7 +53,7 @@ async function script(act: Act<Scene>) {
   await act.wait(1400);
   await act.set({ bent: true, cm: 51 });
   await act.wait(1500);
-  await act.set({ named: true, mood: "alert", say: "سرت رفته جلو.", score: 91 });
+  await act.set({ named: true, mood: "alert", say: "سرت رفته جلو", score: 91 });
   await act.wait(800);
   await act.set({ card: "up" });
   await act.wait(1200);
@@ -61,9 +61,9 @@ async function script(act: Act<Scene>) {
   await act.click();
   await act.set({ card: "leaving" });
   await act.wait(380);
-  await act.set({ card: "gone", answered: 1, mood: "happy", say: "مرسی، ثبت شد." });
+  await act.set({ card: "gone", answered: 1, mood: "happy", say: "مرسی، ثبت شد" });
   await act.wait(1100);
-  await act.set({ bent: false, named: false, cm: 62, mood: "watch", say: "همینه. همین‌طوری بمون." });
+  await act.set({ bent: false, named: false, cm: 62, mood: "watch", say: "همینه. همین‌طوری بمون" });
   await act.wait(2800);
 }
 
@@ -245,7 +245,7 @@ export function SessionDemo() {
     <figure className="session-demo">
       <p className="visually-hidden">
         نمایش یه جلسه: سر آروم جلو می‌ره، جغد می‌گه «گردن»، یه کارت هشدار میاد، جواب «آره، درست بود» داده می‌شه و
-        کارت کنار می‌ره.
+        کارت کنار می‌ره
       </p>
       <div aria-hidden dir="ltr">
       <Stage<Scene>
@@ -267,7 +267,7 @@ export function SessionDemo() {
       </div>
       <figcaption className="session-demo-cap">
         <span className="chip">نمایشی</span>
-        <span className="small muted">یه جلسه‌ی ساختگی. تصویر واقعی نیست، فقط نشون می‌ده جغد چی کار می‌کنه.</span>
+        <span className="small muted">یه جلسه‌ی ساختگی. تصویر واقعی نیست، فقط نشون می‌ده جغد چی کار می‌کنه</span>
         <button type="button" className="btn btn-ghost" onClick={() => setRun((r) => r + 1)}>
           دوباره نشونم بده
         </button>

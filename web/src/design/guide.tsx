@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Owl, type OwlMood } from "./owl";
 import "./guide.css";
+import "./icons.css";
 
 /** The owl talking: one speech bubble that walks the user through each step.
     `say` keys the bubble so a new line rises in instead of swapping silently. */

@@ -253,7 +253,7 @@ label[for] {
   color: var(--color-ink);
 }
 .btn:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 .btn:disabled,
 .btn[aria-disabled="true"] {

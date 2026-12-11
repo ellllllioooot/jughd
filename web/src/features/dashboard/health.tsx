@@ -4,6 +4,7 @@ import { toPersianError } from "../../lib/errors";
 import { fa, faDuration } from "../../design/persian";
 import { TrendChart, useChartWidth } from "./insights";
 import { PanelError, PanelLoading } from "./panel-state";
+import { Icon, type IconName } from "../../design/icons";
 
 /* Health dashboard (spec 002 §2.5), from the per-minute numbers of the last 28 days.
    dataviz: KPIs as stat tiles; one series per chart, no legend; one axis; hover tooltip
@@ -12,26 +13,30 @@ import { PanelError, PanelLoading } from "./panel-state";
 const NONE = "هنوز نه";
 const pct = (v: number | null) => (v === null ? NONE : `${fa(Math.round(v * 100))}٪`);
 
-const KPIS: { label: string; show: (t: HealthTotals) => string }[] = [
-  { label: "زمان پایش", show: (t) => faDuration(t.monitoredSec) },
-  { label: "سهم وضعیت خوب", show: (t) => pct(t.goodShare) },
-  { label: "پلک‌زدن در دقیقه", show: (t) => (t.blinkRate === null ? NONE : fa(Math.round(t.blinkRate))) },
+const KPIS: { label: string; icon: IconName; show: (t: HealthTotals) => string }[] = [
+  { label: "زمان پایش", icon: "clock", show: (t) => faDuration(t.monitoredSec) },
+  { label: "سهم وضعیت خوب", icon: "trend", show: (t) => pct(t.goodShare) },
+  { label: "پلک‌زدن در دقیقه", icon: "blink", show: (t) => (t.blinkRate === null ? NONE : fa(Math.round(t.blinkRate))) },
   {
     label: "فاصله چشم تا صفحه",
+    icon: "calibrate",
     show: (t) => (t.distanceCm === null ? NONE : `${fa(Math.round(t.distanceCm))} سانتی‌متر`),
   },
-  { label: "استراحت چشم", show: (t) => `${fa(t.eyeBreaks)} بار` },
+  { label: "استراحت چشم", icon: "rest", show: (t) => `${fa(t.eyeBreaks)} بار` },
 ];
 
 // 0 = Sunday (server); the Persian week starts on Saturday
 const WEEKDAY_FA = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"];
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
 
-function Tile({ value, label, sub }: { value: string; label: string; sub: string }) {
+function Tile({ value, label, sub, icon }: { value: string; label: string; sub: string; icon: IconName }) {
   return (
     <div className="kpi">
       <div className="kpi-value">{value}</div>
-      <div className="kpi-label">{label}</div>
+      <div className="kpi-label">
+        <Icon name={icon} size={18} />
+        {label}
+      </div>
       <div className="kpi-sub">{sub}</div>
     </div>
   );
@@ -184,7 +189,7 @@ export function HealthPanel() {
     return (
       <section className="card dash-card">
         <h2>چشم‌ها و نشستن</h2>
-        <p className="small muted">هنوز دقیقه‌ای پایش نشده. بعد از اولین جلسه، الگوهات اینجا میاد.</p>
+        <p className="small muted">هنوز دقیقه‌ای پایش نشده. بعد از اولین جلسه، الگوهات اینجا میاد</p>
       </section>
     );
   }
@@ -200,11 +205,12 @@ export function HealthPanel() {
         <h2>این هفته و هفته‌ی قبل</h2>
         <div className="kpis">
           {KPIS.map((k) => (
-            <Tile key={k.label} value={k.show(current)} label={k.label} sub={`هفته‌ی قبل: ${k.show(previous)}`} />
+            <Tile key={k.label} icon={k.icon} value={k.show(current)} label={k.label} sub={`هفته‌ی قبل: ${k.show(previous)}`} />
           ))}
           <Tile
             value={fs.medianMin === null ? NONE : `${fa(fs.medianMin)} دقیقه`}
             label="تا اولین کج‌نشستن (میانه)"
+            icon="history"
             sub={
               fs.sessions === 0
                 ? "هنوز جلسه‌ای نداشتی"
@@ -214,7 +220,7 @@ export function HealthPanel() {
         </div>
         <p className="small muted">
           «این هفته» یعنی {fa(7)} روز اخیر. استراحت چشم وقتی ثبت می‌شه که دست‌کم {fa(20)} ثانیه از صفحه دور نگاه کنی
-          یا از پشت میز بلند شی.
+          یا از پشت میز بلند شی
         </p>
       </section>
 
@@ -253,7 +259,7 @@ export function HealthPanel() {
           column="پلک‌زدن در دقیقه"
           unit=" بار"
           floor={20}
-          empty="پلک‌ها فقط وقتی شمرده می‌شن که مدل چهره روشن باشه و پردازش به اندازه‌ی کافی سریع باشه. هنوز داده‌ای نیست."
+          empty="پلک‌ها فقط وقتی شمرده می‌شن که مدل چهره روشن باشه و پردازش به اندازه‌ی کافی سریع باشه. هنوز داده‌ای نیست"
         />
       </section>
 
@@ -265,7 +271,7 @@ export function HealthPanel() {
           column="فاصله (سانتی‌متر)"
           unit=" سانتی‌متر"
           floor={80}
-          empty="فاصله فقط با مدل چهره اندازه گرفته می‌شه. هنوز داده‌ای نیست."
+          empty="فاصله فقط با مدل چهره اندازه گرفته می‌شه. هنوز داده‌ای نیست"
         />
       </section>
     </div>

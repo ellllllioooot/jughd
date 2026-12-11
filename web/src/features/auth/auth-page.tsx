@@ -53,14 +53,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     setError(null);
     setFieldErr(null);
     if (mode === "login") {
-      if (!id.trim()) return fail("id", "ایمیل یا نام کاربریتو بنویس.");
-      if (!password) return fail("password", "رمزتو بنویس.");
+      if (!id.trim()) return fail("id", "ایمیل یا نام کاربریتو بنویس");
+      if (!password) return fail("password", "رمزتو بنویس");
     } else {
-      if (!email.includes("@")) return fail("email", "ایمیلت درست به نظر نمیاد.");
+      if (!email.includes("@")) return fail("email", "ایمیلت درست به نظر نمیاد");
       if (!/^[a-z0-9_]{3,32}$/.test(username)) {
         return fail("username", `نام کاربری باید ${fa(3)} تا ${fa(32)} حرف باشه: حروف کوچیک انگلیسی، عدد یا _`);
       }
-      if (password.length < 8) return fail("password", `رمز باید دست‌کم ${fa(8)} حرف باشه.`);
+      if (password.length < 8) return fail("password", `رمز باید دست‌کم ${fa(8)} حرف باشه`);
     }
     setBusy(true);
     try {
@@ -83,17 +83,17 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
   const say = pwFocus
     ? showPw
-      ? "رمزت الان روی صفحه پیداست."
-      : "چشمامو بستم. راحت بنویس."
+      ? "رمزت الان روی صفحه پیداست"
+      : "چشمامو بستم. راحت بنویس"
     : busy
       ? mode === "login"
         ? "دارم در رو باز می‌کنم…"
         : "دارم لونه‌تو می‌سازم…"
       : error || fieldErr
-        ? "یه جای کار می‌لنگه. پایینو ببین."
+        ? "یه جای کار می‌لنگه. پایینو ببین"
         : mode === "login"
-          ? "خوش برگشتی! بیا ادامه بدیم."
-          : "سلام! یه حساب بساز تا حالت درست نشستنتو یادم بمونه.";
+          ? "خوش برگشتی! بیا ادامه بدیم"
+          : "سلام! یه حساب بساز تا حالت درست نشستنتو یادم بمونه";
 
   const fieldProps = (name: FieldName) => ({
     id: `auth-${name}`,
@@ -212,7 +212,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           </button>
         </form>
 
-        <p className="xs muted auth-note">تصویر دوربینت هیچ‌وقت از دستگاهت بیرون نمی‌ره. فقط چند تا عدد، مثل جای سر و شونه‌ها، ذخیره می‌شه.</p>
+        <p className="xs muted auth-note">تصویر دوربینت هیچ‌وقت از دستگاهت بیرون نمی‌ره. فقط چند تا عدد، مثل جای سر و شونه‌ها، ذخیره می‌شه</p>
       </section>
     </main>
   );

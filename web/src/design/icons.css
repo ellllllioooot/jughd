@@ -1,0 +1,124 @@
+.ic {
+  flex: none;
+}
+.ic-ghost {
+  stroke: var(--color-border-field);
+}
+
+/* motion: every loop settles on its resting frame under reduced motion (tokens.css) */
+.ic-blink {
+  animation: ic-blink 4s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes ic-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.1); }
+}
+.ic-drift {
+  animation: ic-drift 2.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite alternate;
+}
+@keyframes ic-drift {
+  from { transform: translateX(-4px); opacity: 0.4; }
+}
+.ic-grow {
+  animation: ic-grow 2.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes ic-grow {
+  from { transform: scaleY(0.1); }
+}
+.ic-tilt {
+  animation: ic-tilt 2.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes ic-tilt {
+  from { transform: rotate(-14deg); }
+}
+/* draw plays once: a check or a trend line that keeps redrawing reads as loading */
+.ic-draw {
+  stroke-dasharray: 44;
+  animation: ic-draw 0.9s var(--ease-out) both;
+}
+@keyframes ic-draw {
+  from { stroke-dashoffset: 44; }
+  to { stroke-dashoffset: 0; }
+}
+.ic-wig {
+  animation: ic-wig 3s infinite;
+  transform-origin: 12px 4px;
+}
+@keyframes ic-wig {
+  0%, 70%, 100% { transform: none; }
+  76% { transform: rotate(14deg); }
+  84% { transform: rotate(-10deg); }
+  92% { transform: rotate(4deg); }
+}
+.ic-spin {
+  animation: ic-spin 6s linear infinite;
+  transform-origin: 12px 13px;
+}
+@keyframes ic-spin {
+  to { transform: rotate(360deg); }
+}
+.ic-lift {
+  animation: ic-lift 2.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite alternate;
+  transform-origin: 12px 11px;
+}
+@keyframes ic-lift {
+  from { transform: scaleY(-0.4); }
+}
+
+/* the breathing ring behind a primary call to action */
+.btn-ring {
+  position: relative;
+  isolation: isolate;
+}
+.btn-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  border: 2px solid var(--color-teal);
+  animation: ring 3.2s var(--ease-out) infinite;
+  pointer-events: none;
+}
+@keyframes ring {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(1.05, 1.4); opacity: 0; }
+}
+
+/* endings: a calm line ends in a breathing teal dot, an owl line in its two blinking eyes */
+.end-breath::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: 6px;
+  border-radius: 50%;
+  background: var(--color-teal);
+  vertical-align: middle;
+  animation: breath 2.4s ease-in-out infinite;
+}
+@keyframes breath {
+  50% { transform: scale(1.6); opacity: 0.45; }
+}
+.end-eyes::after,
+.guide-text > :is(p, strong):last-child::after {
+  content: "";
+  display: inline-block;
+  width: 1.375em;
+  height: 0.7em;
+  margin-inline-start: 0.5em;
+  vertical-align: middle;
+  background:
+    radial-gradient(circle at 25% 50%, var(--color-bg) 0 0.1em, var(--color-amber) 0.14em 0.31em, transparent 0.34em),
+    radial-gradient(circle at 75% 50%, var(--color-bg) 0 0.1em, var(--color-amber) 0.14em 0.31em, transparent 0.34em);
+  animation: ic-blink 4s infinite;
+}
+.hero-title .end-eyes::after {
+  font-size: 0.55em;
+}

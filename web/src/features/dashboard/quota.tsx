@@ -79,14 +79,14 @@ export function QuotaPanel() {
       >
         <div className="meter-fill" style={{ inlineSize: `${pct}%` }} />
       </div>
-      <p className="small muted">{faDuration(quota.usedSeconds)} ازش استفاده کردی.</p>
+      <p className="small muted">{faDuration(quota.usedSeconds)} ازش استفاده کردی</p>
 
       {quota.exhausted && (
         <OwlGuide mood="shy" say="out" size={48}>
           <p>
             {guest
-              ? "زمان پایشت تموم شد. همه‌ی داده‌های قبلیت سر جاشه."
-              : "پایش این ماهت تموم شد. از اول ماه بعد دوباره می‌تونی جلسه شروع کنی. همه‌ی داده‌های قبلیت سر جاشه."}
+              ? "زمان پایشت تموم شد. همه‌ی داده‌های قبلیت سر جاشه"
+              : "پایش این ماهت تموم شد. از اول ماه بعد دوباره می‌تونی جلسه شروع کنی. همه‌ی داده‌های قبلیت سر جاشه"}
           </p>
         </OwlGuide>
       )}
@@ -94,13 +94,13 @@ export function QuotaPanel() {
         <OwlGuide mood="watch" say="near" size={48}>
           <p>
             کمتر از {fa(Math.max(1, Math.round(remaining / 60)))} دقیقه از {guest ? "زمان پایشت" : "پایش این ماهت"}{" "}
-            مونده.
+            مونده
           </p>
         </OwlGuide>
       )}
 
       {guest ? (
-        <p className="small muted">هدیه‌ی نمایشگاه: {faDuration(quota.limitSeconds)} پایش رایگان، بدون ثبت‌نام.</p>
+        <p className="small muted">هدیه‌ی نمایشگاه: {faDuration(quota.limitSeconds)} پایش رایگان، بدون ثبت‌نام</p>
       ) : (
         <div className="tiers">
           <TierCard

@@ -82,20 +82,20 @@ export default function ExpoPage() {
   const steps: { mood: OwlMood; title: string; body: ReactNode }[] = [
     {
       mood: "watch",
-      title: "سلام! من جغدم.",
+      title: "سلام! من جغدم",
       body: (
         <>
           <p>
             با دوربین لپ‌تاپ یا گوشیت حواسم به نشستنت هست. وقتی قوز کنی یا سرت بره جلو، بهت می‌گم و دلیلشم
-            می‌گم.
+            می‌گم
           </p>
-          <p className="expo-gift">{fa(GUEST_HOURS)} ساعت پایش رایگان، بدون ثبت‌نام.</p>
+          <p className="expo-gift">{fa(GUEST_HOURS)} ساعت پایش رایگان، بدون ثبت‌نام</p>
         </>
       ),
     },
     {
       mood: "alert",
-      title: "هر هشدار دلیلش رو می‌گه.",
+      title: "هر هشدار دلیلش رو می‌گه",
       body: (
         <>
           <p>فقط نمی‌گم بد نشستی. اسم همون چیزی رو می‌برم که کج شده:</p>
@@ -115,24 +115,24 @@ export default function ExpoPage() {
       title: "چطوری کار می‌کنه؟",
       body: (
         <ol className="expo-how">
-          <li>گوشی یا لپ‌تاپو جلوت بذار، طوری که سر و شونه‌هات توی تصویر باشه.</li>
-          <li>چند ثانیه صاف بشین تا حالت درست خودتو یاد بگیرم.</li>
-          <li>هشدار که اومد، بگو درست بود یا الکی. با همین جوابا دقیق‌تر می‌شم.</li>
+          <li>گوشی یا لپ‌تاپو جلوت بذار، طوری که سر و شونه‌هات توی تصویر باشه</li>
+          <li>چند ثانیه صاف بشین تا حالت درست خودتو یاد بگیرم</li>
+          <li>هشدار که اومد، بگو درست بود یا الکی. با همین جوابا دقیق‌تر می‌شم</li>
         </ol>
       ),
     },
     {
       mood: "shy",
-      title: "تصویرت پیش خودت می‌مونه.",
+      title: "تصویرت پیش خودت می‌مونه",
       body: (
         <>
           <p>
             تشخیص کامل توی مرورگر خودت انجام می‌شه و هیچ عکس یا فیلمی جایی نمی‌ره. فقط چند تا عدد، مثل جای سر و
-            شونه‌ها، و مشخصات دستگاهت، مثل مرورگر و اندازه‌ی صفحه، ذخیره می‌شه تا جغد بهتر بشه.
+            شونه‌ها، و مشخصات دستگاهت، مثل مرورگر و اندازه‌ی صفحه، ذخیره می‌شه تا جغد بهتر بشه
           </p>
           {phone && (
             <div className="expo-laptop">
-              <p className="small">با گوشی هم کار می‌کنم، ولی پشت لپ‌تاپ بهتر می‌بینمت. لینکو برای خودت بفرست.</p>
+              <p className="small">با گوشی هم کار می‌کنم، ولی پشت لپ‌تاپ بهتر می‌بینمت. لینکو برای خودت بفرست</p>
               <button className="btn btn-sm" onClick={shareLink}>
                 {copied ? "لینک کپی شد" : "فرستادن لینک"}
               </button>
@@ -169,9 +169,9 @@ export default function ExpoPage() {
       </Link>
 
       <Owl size={120} mood="watch" className="expo-owl" />
-      <h1 className="expo-title">{fa(GUEST_HOURS)} ساعت پایش رایگان، بدون ثبت‌نام.</h1>
+      <h1 className="expo-title">{fa(GUEST_HOURS)} ساعت پایش رایگان، بدون ثبت‌نام</h1>
       <p className="expo-lead">
-        جغد با دوربین لپ‌تاپ یا گوشیت حواسش به نشستنته. هر بار که کج بشی، می‌گه چی شده و چی کار کنی.
+        جغد با دوربین لپ‌تاپ یا گوشیت حواسش به نشستنته. هر بار که کج بشی، می‌گه چی شده و چی کار کنی
       </p>
       <div className="expo-actions">
         {startBtn}
@@ -186,7 +186,7 @@ export default function ExpoPage() {
         </button>
       </div>
       {!open && errorLine}
-      <p className="xs muted expo-note">جغد ابزار پزشکی نیست. اگه درد داری، با پزشک حرف بزن.</p>
+      <p className="xs muted expo-note">جغد ابزار پزشکی نیست. اگه درد داری، با پزشک حرف بزن</p>
 
       <dialog ref={dialogRef} className="expo-pop" aria-label="آشنایی با جغد" onClose={() => setOpen(false)}>
         <OwlGuide

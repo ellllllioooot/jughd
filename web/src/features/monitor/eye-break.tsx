@@ -5,23 +5,23 @@ import { fa } from "../../design/persian";
 
 export const BREAK_COPY: Record<BreakReason, { title: string; body: string; citation: Citation | null }> = {
   interval: {
-    title: `${fa(EYE_BREAK_RULE.intervalMinutes)} دقیقه شد. چشمات یه استراحت می‌خوان.`,
-    body: "۲۰ ثانیه یه جای دور رو نگاه کن، حدود ۶ متر اون‌طرف‌تر. قانون ۲۰-۲۰-۲۰ همینه.",
+    title: `${fa(EYE_BREAK_RULE.intervalMinutes)} دقیقه شد. چشمات یه استراحت می‌خوان`,
+    body: "۲۰ ثانیه یه جای دور رو نگاه کن، حدود ۶ متر اون‌طرف‌تر. قانون ۲۰-۲۰-۲۰ همینه",
     citation: EYE_BREAK_RULE.citation,
   },
   blink: {
     title: "کم پلک می‌زنی (آزمایشی)",
-    body: "پلک‌زدنت از اول این دوره کار نصف شده. ۲۰ ثانیه یه جای دور رو نگاه کن.",
+    body: "پلک‌زدنت از اول این دوره کار نصف شده. ۲۰ ثانیه یه جای دور رو نگاه کن",
     citation: EYE.blinkRateCitation,
   },
   tired: {
     title: "یه کم خسته به نظر میای (آزمایشی)",
-    body: "چند بار خمیازه یا چشمای طولانی بسته دیدم. پاشو یه دوری بزن و از صفحه دور شو.",
+    body: "چند بار خمیازه یا چشمای طولانی بسته دیدم. پاشو یه دوری بزن و از صفحه دور شو",
     citation: null,
   },
   move: {
-    title: `${fa(MOVE_BREAK.seatedMinutes)} دقیقه‌ست یه‌سره نشستی. پاشو یه کم راه برو.`,
-    body: "یکی دو دقیقه از پشت میز پاشو: چند قدم راه برو، یه لیوان آب بخور یا یه کم بدنتو کش بده.",
+    title: `${fa(MOVE_BREAK.seatedMinutes)} دقیقه‌ست یه‌سره نشستی. پاشو یه کم راه برو`,
+    body: "یکی دو دقیقه از پشت میز پاشو: چند قدم راه برو، یه لیوان آب بخور یا یه کم بدنتو کش بده",
     citation: MOVE_BREAK.citation,
   },
 };
@@ -36,8 +36,8 @@ export function BreakMessage({ due }: { due: BreakReason }) {
       <p>{c.body}</p>
       <p className="small muted">
         {due === "move"
-          ? `وقتی ${fa(20)} ثانیه از جلوی دوربین بری، خودم ثبتش می‌کنم.`
-          : `وقتی ${fa(20)} ثانیه از صفحه دور نگاه کنی یا از پشت میز پاشی، خودم استراحتو ثبت می‌کنم.`}
+          ? `وقتی ${fa(20)} ثانیه از جلوی دوربین بری، خودم ثبتش می‌کنم`
+          : `وقتی ${fa(20)} ثانیه از صفحه دور نگاه کنی یا از پشت میز پاشی، خودم استراحتو ثبت می‌کنم`}
       </p>
       {c.citation && (
         <p className="xs muted">
